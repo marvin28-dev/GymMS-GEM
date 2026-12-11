@@ -29,7 +29,7 @@ beforeAll(async () => {
   trainer = await addStaff(api, gym, { role: 'trainer' });
   gold = await pkg({ price: 30000, minPayment: 10000, dayPassPrice: 2000, durationDays: 30, sessions: '12' });
   silver = await pkg({ price: 20000, dayPassPrice: 1500, durationDays: 60 });
-  bundle = await pkg({ price: 10000, isVisitor: true, sessions: '10', durationDays: 30 });
+  bundle = await pkg({ price: 10000, isVisitor: true, access: 'Full Access', sessions: '10', durationDays: 30 });
 });
 afterAll(() => stop());
 

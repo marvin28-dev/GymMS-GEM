@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+import { registerGym, addStaff, call, signIn } from './support/session.mjs';
+
+test('a member signs in and the desk reads the displayed QR through a simulated camera', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Uses Chromium canvas captureStream');
+  const owner = await registerGym();
+  const member = await call('POST', '/members', { token: owner.token, body: {
+    firstName: 'Awa', lastName: 'Card', city: 'Douala', region: 'Littoral', language: 'fr',
+    startDate: '2025-01-01', endDate: '2035-01-01', accessCode: '62431',
+  } });
+  await page.goto('/' + owner.gymCode + '/login');
+  await page.getByRole('button', { name: 'Member sign-in' }).click();
+  await page.locator('[name=memberCode]').fill(member.memberCode);
+  await page.locator('[name=pin]').fill('62431');
+  await page.locator('form button').click();
+  await expect(page.getByRole('button', { name: 'Imprimer la carte' })).toBeVisible();
+  const src = await page.getByRole('img', { name: 'QR' }).getAttribute('src');
+  await page.getByRole('button', { name: 'Se d\u00e9connecter' }).click();
+  await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
+  await signIn(page, await addStaff(owner));
+  await page.goto('/front-desk');
+  await page.evaluate(url => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const stream = canvas.captureStream(10);
+      const draw = () => canvas.getContext('2d').drawImage(image, 0, 0);
+      draw();
+      setInterval(draw, 100);
+      return stream;
+    };
+  }, src);
+  await page.getByRole('button', { name: 'Scan QR code' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Awa Card' })).toBeVisible();
+});
+
+test('owner edits staff language and the saved profile stays in French', async ({ page }) => {
+  const owner = await registerGym();
+  const staff = await addStaff(owner, { role: 'other', language: 'en', street: 'Rue de la Joie' });
+  await signIn(page, owner);
+  await page.goto('/staff/' + staff.id);
+  await page.getByRole('button', { name: 'Edit' }).first().click();
+  await page.getByPlaceholder('\u2022\u2022\u2022\u2022').fill(owner.accessCode);
+  await page.getByRole('button', { name: 'Authorize' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-language="fr"]').click();
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Fran\u00e7ais', { exact: true }).first()).toBeVisible();
+  expect((await call('GET', '/staff/' + staff.id, { token: owner.token })).language).toBe('fr');
+});
+
+test('desktop signup keeps both contacts below the support label', async ({ page }) => {
+  await page.goto('/signup');
+  const help = page.locator('[data-support]').filter({ hasText: '24/7 support' }).first();
+  await expect(help).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const [label, email, phone] = await help.locator('p,a').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()));
+  expect(email.y).toBeGreaterThan(label.y);
+  expect(email.y).toBe(phone.y);
+});
+
+test('Other staff profile can load tasks, calendar and pay', async ({ page }) => {
+  const owner = await registerGym();
+  const other = await addStaff(owner, { role: 'other' });
+  await signIn(page, other);
+  const failed = [];
+  page.on('response', response => {
+    if (response.url().includes('/api/') && response.status() >= 400) failed.push(new URL(response.url()).pathname);
+  });
+  await page.goto('/my-profile');
+  for (const text of ['Tasks', 'Calendar', 'Pay & Earnings']) {
+    await page.getByText(text, { exact: true }).first().click();
+    await expect(page.getByText(/may be incomplete/)).toHaveCount(0);
+  }
+  expect(failed).toEqual([]);
+});
+
+test('a password change signs out another open device', async ({ page }) => {
+  const owner = await registerGym();
+  await signIn(page, owner);
+  await page.goto('/my-profile');
+  await expect(page.getByRole('button', { name: 'Edit Profile' }).first()).toBeVisible();
+  await call('POST', '/auth/change-password', { token: owner.token, body: { currentPassword: owner.password, newPassword: 'Test-replaced-13' } });
+  await expect(page).toHaveURL(/login$/, { timeout: 20000 });
+});

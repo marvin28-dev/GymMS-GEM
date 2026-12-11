@@ -1,5 +1,12 @@
 const translations = {
   en: {
+    card: {
+      login: 'Member sign-in', title: 'Membership card', id: 'Member ID', pin: 'Check-in PIN',
+      print: 'Print card', replace: 'Replace QR code', confirm: 'Invalidate the current QR code and all printed copies?',
+      denied: 'Check your gym, member ID and PIN.', failed: 'Could not load the card. Please try again.',
+      wait: 'Too many attempts. Please try again later.', scan: 'Scan QR code', close: 'Close', logout: 'Sign out',
+      camera: 'Camera unavailable. Allow camera access or use the PIN.', invalid: 'Invalid or replaced card.',
+    },
     logs: {
       title: 'Log',
       subtitle: 'Important actions taken in your gym, with the date and time, including every use of a manager code. Only you can see it.',
@@ -2576,6 +2583,13 @@ const translations = {
   },
 
   fr: {
+    card: {
+      login: 'Connexion membre', title: 'Carte de membre', id: 'Identifiant membre', pin: "Code d’entrée",
+      print: 'Imprimer la carte', replace: 'Remplacer le code QR', confirm: 'Invalider le code QR actuel et toutes ses copies imprimées ?',
+      denied: 'Vérifiez votre salle, votre identifiant et votre code.', failed: 'Impossible de charger la carte. Réessayez.',
+      wait: 'Trop de tentatives. Réessayez plus tard.', scan: 'Scanner le code QR', close: 'Fermer', logout: 'Se déconnecter',
+      camera: 'Caméra indisponible. Autorisez la caméra ou utilisez le code.', invalid: 'Carte invalide ou remplacée.',
+    },
     logs: {
       title: 'Journal',
       subtitle: 'Les actions importantes effectuées dans votre salle, avec la date et l\'heure, y compris chaque utilisation d\'un code gestionnaire. Vous seul pouvez le consulter.',

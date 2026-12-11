@@ -6,7 +6,7 @@ import { registerGym, signIn, call, uniqueCode } from './support/session.mjs';
 
 test('a visitor paid in part is added owing the rest, with no date that is never kept', async ({ page }) => {
   const owner = await registerGym();
-  await call('POST', '/packages', { token: owner.token, body: { name: 'Ten Visits', price: 10000, sessions: 10, isVisitor: true, durationDays: 30, status: 'active' } });
+  await call('POST', '/packages', { token: owner.token, body: { name: 'Ten Visits', price: 10000, sessions: 10, isVisitor: true, access: 'Full Access', durationDays: 30, status: 'active' } });
   const lastName = `Owing${uniqueCode('v').slice(-5)}`;
   await signIn(page, owner);
   await page.goto('/members');

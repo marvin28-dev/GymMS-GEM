@@ -15,7 +15,7 @@ async function setUp() {
   const owner = await registerGym();
   await call('PATCH', '/gyms/me', { token: owner.token, body: { registrationFeeRequired: false } });
   const plan = await call('POST', '/packages', { token: owner.token, body: { name: `Plan ${uniqueCode('p').slice(-4)}`, price: 10000, dayPassPrice: 1000, duration: '1 Months', durationDays: 30 } });
-  const bundle = await call('POST', '/packages', { token: owner.token, body: { name: `Bundle ${uniqueCode('b').slice(-4)}`, price: 6000, isVisitor: true, sessions: '8', durationDays: 30 } });
+  const bundle = await call('POST', '/packages', { token: owner.token, body: { name: `Bundle ${uniqueCode('b').slice(-4)}`, price: 6000, isVisitor: true, access: 'Full Access', sessions: '8', durationDays: 30 } });
   const member = async (lastName, change) => {
     const m = await call('POST', '/members', { token: owner.token, body: { firstName: 'Ola', lastName, city: 'Douala', region: 'Littoral', packageId: plan.id, startDate: localDay(), endDate: inDays(30) } });
     return call('PATCH', `/members/${m.id}`, { token: owner.token, body: change });

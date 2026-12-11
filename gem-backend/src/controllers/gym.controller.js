@@ -1,3 +1,4 @@
+const { isFullAccess } = require('../utils/accessTypes');
 const prisma = require('../utils/prisma');
 const { REQUIRED_SECTIONS, setupStatus } = require('../utils/gymSetup');
 const { logActivity, changesBetween, describeChanges, money } = require('../utils/activityLog');
@@ -132,7 +133,7 @@ async function updateMyGym(req, res) {
   if (settings !== undefined && settings !== null && typeof settings === 'object') {
     const next = { ...settings };
     if ('accessTypes' in next) {
-      next.accessTypes = cleanList(next.accessTypes);
+      next.accessTypes = cleanList(next.accessTypes)?.filter(type => !isFullAccess(type));
       if (!next.accessTypes) return res.status(400).json({ error: 'Send the access types as a list.', field: 'accessTypes' });
     }
     // The language of the emails and receipts members are sent (D-23)

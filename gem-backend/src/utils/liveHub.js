@@ -14,6 +14,12 @@ function subscribe(gymId, res) {
   };
 }
 
+function endSessions(gymId, staffId) {
+  for (const res of streams.get(gymId) || []) {
+    if (res.locals.staffId === staffId) res.end('data: {"resource":"sessions"}\n\n');
+  }
+}
+
 function broadcast(gymId, event) {
   const set = streams.get(gymId);
   if (!set) return;
@@ -47,4 +53,4 @@ function endAll() {
   streams.clear();
 }
 
-module.exports = { subscribe, broadcast, announceWrites, endAll };
+module.exports = { endSessions, subscribe, broadcast, announceWrites, endAll };

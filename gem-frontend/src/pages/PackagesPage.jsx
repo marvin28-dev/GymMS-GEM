@@ -30,7 +30,7 @@ const secondaryBtn = { background: 'var(--bg-card)', border: '1px solid var(--bo
 const inputStyle = { width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '9px 14px', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none' };
 
 const emptyForm = { name: '', code: '', description: '', price: '', dayPassPrice: '', durationType: 'Months', durationValue: '', sessionLimit: 'Unlimited', accessType: [], status: 'active', notes: '' };
-const emptyVisitorForm = { label: '', sessions: '', pricePerSession: '', durationDays: '', status: 'active' };
+const emptyVisitorForm = { accessType: [], label: '', sessions: '', pricePerSession: '', durationDays: '', status: 'active' };
 
 export default function PackagesPage() {
   const { t } = useLanguage();
@@ -60,7 +60,43 @@ export default function PackagesPage() {
   const [pendingSave, setPendingSave] = useState(null);
   const [deletePkg, setDeletePkg] = useState(null);
   const [form, setForm] = useState(emptyForm);
-  const hasFullAccess = form.accessType.some(isFullAccess);
+  const accessFields = (form, setForm) => {
+    const hasFullAccess = form.accessType.some(isFullAccess);
+    return (
+            <div>
+              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.access')}</label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '10px 12px' }}>
+                {accessOptions(accessTypeOptions, form.accessType).map(opt => {
+                  const full = isFullAccess(opt);
+                  // Full Access is everything: ticked, the others are cleared and greyed out
+                  const covered = !full && hasFullAccess;
+                  const checked = full ? hasFullAccess : !covered && form.accessType.includes(opt);
+                  return (
+                    <label key={opt} data-access-option={opt} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: covered ? 'not-allowed' : 'pointer', fontSize: 13, color: checked ? 'var(--text-primary)' : covered ? 'var(--text-muted)' : 'var(--text-secondary)', fontFamily: 'DM Sans', fontWeight: full ? 600 : 400 }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={covered}
+                        onChange={() => setForm(f => ({
+                          ...f,
+                          accessType: full
+                            ? (checked ? [] : [FULL_ACCESS])
+                            : checked ? f.accessType.filter(a => a !== opt) : [...f.accessType, opt],
+                        }))}
+                        style={{ accentColor: 'var(--accent-gold)', width: 14, height: 14, flexShrink: 0, cursor: 'inherit' }}
+                      />
+                      {full ? t('packages.fullAccess') : opt}
+                    </label>
+                  );
+                })}
+                {hasFullAccess && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', lineHeight: 1.5 }}>{t('packages.fullAccessCovers')}</div>}
+                {!ownAccessTypes(accessTypeOptions).length && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', lineHeight: 1.5 }}>{t('packages.ownAccessHint')}</div>
+                )}
+              </div>
+            </div>
+    );
+  };
   const [errors, setErrors] = useState({});
   // A refused delete, shown at the top of the page (the dialogs close at once)
   const [deleteError, setDeleteError] = useState('');
@@ -97,7 +133,7 @@ export default function PackagesPage() {
     .filter(p => p.isVisitor)
     .map(p => ({
       id: p.id,
-      label: p.name,
+      label: p.name, access: p.access,
       sessions: Number(p.sessions) || 1,
       pricePerSession: Number(p.sessions) > 0 ? Math.ceil(p.price / Number(p.sessions)) : p.price,
       totalPrice: p.price,
@@ -113,11 +149,12 @@ export default function PackagesPage() {
   const openAddV = () => { setVForm(emptyVisitorForm); setEditingVPkg(null); setVErrors({}); setShowVModal(true); };
   const openEditV = (pkg) => {
     const rawPkg = packages.find(p => p.id === pkg.id);
-    setVForm({ label: pkg.label, sessions: String(pkg.sessions), pricePerSession: String(pkg.pricePerSession), durationDays: rawPkg?.durationDays ? String(rawPkg.durationDays) : '', status: pkg.status });
+    setVForm({ accessType: (rawPkg?.access || '').split(',').map(a => a.trim()).filter(Boolean), label: pkg.label, sessions: String(pkg.sessions), pricePerSession: String(pkg.pricePerSession), durationDays: rawPkg?.durationDays ? String(rawPkg.durationDays) : '', status: pkg.status });
     setEditingVPkg(pkg); setVErrors({}); setShowVModal(true);
   };
   const validateV = () => {
     const e = {};
+    if ((!editingVPkg || editingVPkg.access) && !vForm.accessType.length) e.access = t('common.required');
     if (!vForm.label.trim()) e.label = t('common.required');
     if (!vForm.sessions || Number(vForm.sessions) < 1) e.sessions = t('common.required');
     if (!vForm.pricePerSession || Number(vForm.pricePerSession) < 1) e.pricePerSession = t('common.required');
@@ -136,6 +173,7 @@ export default function PackagesPage() {
       price: sessions * pps,
       sessions: String(sessions),
       isVisitor: true,
+      access: vForm.accessType.some(isFullAccess) ? FULL_ACCESS : vForm.accessType.join(', ') || undefined,
       status: vForm.status,
       durationDays: vForm.durationDays ? Number(vForm.durationDays) : undefined,
     };
@@ -145,7 +183,7 @@ export default function PackagesPage() {
         setPackages(prev => prev.map(p => p.id === editingVPkg.id ? res.data : p));
       } else {
         const res = await createPackage(payload);
-        setPackages(prev => [...prev, res.data]);
+        setPackages(prev => [...prev.filter(row => row.id !== res.data.id), res.data]);
       }
       setShowVModal(false);
     } catch (err) {
@@ -185,7 +223,7 @@ export default function PackagesPage() {
         setPackages(prev => prev.map(p => p.id === editingPkg.id ? res.data : p));
       } else {
         const res = await createPackage(payload);
-        setPackages(prev => [...prev, res.data]);
+        setPackages(prev => [...prev.filter(row => row.id !== res.data.id), res.data]);
       }
       if (another) { setForm(emptyForm); setErrors({}); } else { setShowModal(false); }
     } catch (err) {
@@ -292,38 +330,7 @@ export default function PackagesPage() {
                 </label>
               </div>
             </div>
-            <div>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.access')}</label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '10px 12px' }}>
-                {accessOptions(accessTypeOptions, form.accessType).map(opt => {
-                  const full = isFullAccess(opt);
-                  // Full Access is everything: ticked, the others are cleared and greyed out
-                  const covered = !full && hasFullAccess;
-                  const checked = full ? hasFullAccess : !covered && form.accessType.includes(opt);
-                  return (
-                    <label key={opt} data-access-option={opt} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: covered ? 'not-allowed' : 'pointer', fontSize: 13, color: checked ? 'var(--text-primary)' : covered ? 'var(--text-muted)' : 'var(--text-secondary)', fontFamily: 'DM Sans', fontWeight: full ? 600 : 400 }}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={covered}
-                        onChange={() => setForm(f => ({
-                          ...f,
-                          accessType: full
-                            ? (checked ? [] : [FULL_ACCESS])
-                            : checked ? f.accessType.filter(a => a !== opt) : [...f.accessType, opt],
-                        }))}
-                        style={{ accentColor: 'var(--accent-gold)', width: 14, height: 14, flexShrink: 0, cursor: 'inherit' }}
-                      />
-                      {full ? t('packages.fullAccess') : opt}
-                    </label>
-                  );
-                })}
-                {hasFullAccess && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', lineHeight: 1.5 }}>{t('packages.fullAccessCovers')}</div>}
-                {!ownAccessTypes(accessTypeOptions).length && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', lineHeight: 1.5 }}>{t('packages.ownAccessHint')}</div>
-                )}
-              </div>
-            </div>
+            {accessFields(form, setForm)}
           </div>
           <div>
             <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('common.status')}</label>
@@ -457,6 +464,8 @@ export default function PackagesPage() {
               placeholder={t('common.eg', { x: 30 })} autoComplete="off" />
           </div>
           {/* Live total preview */}
+          {accessFields(vForm, setVForm)}
+          {vErrors.access && <div role="alert" style={{ color: 'var(--accent-red)' }}>{t('packages.access')} - {vErrors.access}</div>}
           {vForm.sessions && vForm.pricePerSession && (
             <div style={{ background: 'var(--bg-elevated)', borderRadius: 8, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t('packages.totalPrice')}</span>
@@ -671,7 +680,7 @@ export default function PackagesPage() {
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div></td>
+                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div>{pkg.access && <small>{accessText(pkg.access, t)}</small>}</td>
                   <td style={td}>
                     <span style={{ background: 'var(--accent-blue-dim)', color: 'var(--accent-blue)', borderRadius: 6, padding: '2px 10px', fontSize: 12, fontWeight: 600 }}>
                       {t(pkg.sessions === 1 ? 'packages.nSession' : 'packages.nSessions', { n: pkg.sessions })}

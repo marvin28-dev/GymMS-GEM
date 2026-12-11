@@ -13,7 +13,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { getAll as getPayments, create as createPayment } from '../services/payments.service';
 import { getAll as getMembers } from '../services/members.service';
 import { fmtDate, todayStr, dayStr } from '../utils/date';
-import { getGymInfo, gymContactFooterHtml, printReceiptDocument, escapeHtml } from '../utils/receipt';
+import { getGymInfo, gymContactFooterHtml, receiptLanguage, printReceiptDocument, escapeHtml } from '../utils/receipt';
 import { softAll, failed } from '../utils/loadAll';
 import { useGymSettings } from '../hooks/useGymSettings';
 import { enabledMethods, PAYMENT_METHODS, canonicalMethod } from '../utils/paymentMethods';
@@ -71,24 +71,28 @@ export function TransactionModal({ payment, onClose }) {
   // A recorded payment carries no status of its own: it has been taken
   const status = STATUS_META[payment.status] ? payment.status : 'Completed';
   const sm = STATUS_META[status];
-  const statusName = ({ Completed: t('payments.statusCompleted'), Pending: t('payments.statusPending'), Failed: t('payments.statusFailed') })[status];
+  const statusKey = ({ Completed: 'payments.statusCompleted', Pending: 'payments.statusPending', Failed: 'payments.statusFailed' })[status];
+  const statusName = t(statusKey);
   const StatusIcon = sm.icon;
   const MethodIcon = METHOD_ICONS[methodOf(payment.method)?.api] || CreditCard;
 
   const handlePrint = () => {
+    const { lang, t, date } = receiptLanguage(m);
+    const printedStatus = t(statusKey);
     const gym = getGymInfo();
     const statusColor = status === 'Completed' ? 'green' : status === 'Failed' ? 'red' : 'orange';
     const row = (label, value) =>
       `<div class="row"><span class="label">${escapeHtml(label)}</span><span>${escapeHtml(value ?? '')}</span></div>`;
 
     printReceiptDocument({
+      lang,
       title: `${t('memberProfile.paymentReceiptTitle')} ${payment.reference}`,
       bodyHtml: `
         <h2>${escapeHtml(gym.name.toUpperCase())}</h2>
         <div class="sub">${escapeHtml(t('memberProfile.paymentReceiptTitle'))}</div>
         <hr/>
         ${row(t('memberProfile.receiptReference'), payment.reference)}
-        ${row(t('memberProfile.receiptDate'), fmtDate(payment.createdAt || payment.date))}
+        ${row(t('memberProfile.receiptDate'), date(payment.createdAt || payment.date))}
         ${row(t('common.name'), m ? `${m.firstName} ${m.lastName}` : payment.memberId)}
         ${row(t('payments.memberId'), payment.memberId)}
         <hr/>
@@ -97,7 +101,7 @@ export function TransactionModal({ payment, onClose }) {
         ${row(t('memberProfile.receiptRecordedBy'), recordedBy)}
         <hr/>
         <div class="amount">${escapeHtml(formatMoney(payment.amount))}</div>
-        <div class="status" style="color:${statusColor}">${escapeHtml(statusName)}</div>
+        <div class="status" style="color:${statusColor}">${escapeHtml(printedStatus)}</div>
         <div class="footer">${escapeHtml(t('memberProfile.thankYouReceipt'))}</div>
         ${gymContactFooterHtml()}
       `,
@@ -312,7 +316,7 @@ export default function PaymentsPage() {
         ...(canBackdate && paidOn !== today ? { paidOn, tz: new Date().getTimezoneOffset() } : {}),
       };
       const res = await createPayment(payload);
-      setPayments(prev => [res.data, ...prev]);
+      setPayments(prev => [res.data, ...prev.filter(row => row.id !== res.data.id)]);
       setShowModal(false);
     } catch (err) {
       const { field, message } = serverFieldError(err, t('payments.saveFailed'));

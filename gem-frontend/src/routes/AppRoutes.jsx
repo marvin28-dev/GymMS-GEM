@@ -7,6 +7,7 @@ import ScrollToTop from "../components/ScrollToTop";
 import { isAuthed, checkDailyExpiry, getHomeRoute } from "../utils/auth";
 import PageLoader from "../components/ui/PageLoader";
 
+const MemberSignIn = lazy(() => import('../components/MemberCard'));
 const LandingPage = lazy(() => import("../pages/LandingPage"));
 const SignUpPage = lazy(() => import("../pages/SignUpPage"));
 const GymCodePage = lazy(() => import("../pages/GymCodePage"));
@@ -49,6 +50,7 @@ export default function AppRoutes() {
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/register" element={<Navigate to="/signup" replace />} />
       <Route path="/login" element={<GymCodePage />} />
+      <Route path="/:gymCode/member" element={<MemberSignIn />} />
       <Route path="/:gymCode/login" element={<GymLoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />

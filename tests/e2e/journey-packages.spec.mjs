@@ -55,12 +55,13 @@ test('J-20: a visitor bundle is priced per session and lasts the days given', as
   await form.getByPlaceholder('e.g. 10', { exact: true }).fill('8');
   await form.getByPlaceholder('e.g. 2500').fill('2500');
   await form.getByPlaceholder('e.g. 30').fill('45');
+  await form.locator('[data-access-option="Full Access"] input').check();
   // The total follows what is typed
   await expect(form.getByText(/20[\s  ]?000/)).toBeVisible();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const bundle = (await call('GET', '/packages', { token: owner.token })).find(p => p.name === label);
-  expect(bundle).toMatchObject({ isVisitor: true, price: 20000, durationDays: 45 });
+  expect(bundle).toMatchObject({ isVisitor: true, access: 'Full Access', price: 20000, durationDays: 45 });
   expect(String(bundle.sessions)).toBe('8');
   await expect(page.getByRole('row').filter({ hasText: label })).toBeVisible();
 });

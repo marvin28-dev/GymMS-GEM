@@ -143,7 +143,7 @@ export default function TasksPage() {
         setTasks(prev => prev.map(t => t.id === editingTask.id ? res.data : t));
       } else {
         const res = await createTask(payload);
-        setTasks(prev => [...prev, res.data]);
+        setTasks(prev => [...prev.filter(row => row.id !== res.data.id), res.data]);
       }
       notifyDataChanged();
       if (another) {

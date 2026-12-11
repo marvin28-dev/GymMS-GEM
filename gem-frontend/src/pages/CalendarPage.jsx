@@ -722,7 +722,7 @@ export default function CalendarPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {tabSwitch}
-          {!isMobile && canAddHere && <button style={primaryBtn} onClick={() => openAdd(firstAddDay)}><Plus size={13} />{addLabel}</button>}
+          {!isMobile && <button disabled={!canAddHere} style={{ ...primaryBtn, visibility: canAddHere ? 'visible' : 'hidden' }} onClick={() => openAdd(firstAddDay)}><Plus size={13} />{addLabel}</button>}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16, flexDirection: isMobile ? 'column' : 'row' }}>

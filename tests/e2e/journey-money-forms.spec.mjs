@@ -13,7 +13,7 @@ async function gymWithFees() {
   const owner = await registerGym();
   await call('PATCH', '/gyms/me', { token: owner.token, body: { registrationFeeRequired: true, registrationFee: 2000 } });
   await call('POST', '/packages', { token: owner.token, body: { name: 'Photo Plan', price: 10000, dayPassPrice: 1000, duration: '1 Months', durationDays: 30, status: 'active' } });
-  await call('POST', '/packages', { token: owner.token, body: { name: 'Five Visits', price: 5000, sessions: 5, isVisitor: true, durationDays: 30, status: 'active' } });
+  await call('POST', '/packages', { token: owner.token, body: { name: 'Five Visits', price: 5000, sessions: 5, isVisitor: true, access: 'Full Access', durationDays: 30, status: 'active' } });
   return owner;
 }
 

@@ -111,7 +111,7 @@ describe('packages', () => {
   });
 
   it('accepts a visitor bundle without a day pass price', async () => {
-    const res = await create({ isVisitor: true, dayPassPrice: undefined, sessions: '10', price: 20000 });
+    const res = await create({ isVisitor: true, access: 'Full Access', dayPassPrice: undefined, sessions: '10', price: 20000 });
     expect(res.status).toBe(201);
   });
 

@@ -519,7 +519,7 @@ export default function AccountingPage() {
         amount: Number(form.amount),
         note: form.notes || undefined,
       });
-      setPaystubs(prev => [toPaystub(res.data), ...prev]);
+      setPaystubs(prev => [toPaystub(res.data), ...prev.filter(row => row.id !== res.data.id)]);
       if (another) {
         setForm(f => ({ ...emptyForm, category: 'Salaries', payMonth: f.payMonth }));
         setErrors({});
@@ -555,7 +555,7 @@ export default function AccountingPage() {
         setExpenses(prev => prev.map(ex => ex.id === editingExpense.id ? res.data : ex));
       } else {
         const res = await createExpense(body);
-        setExpenses(prev => [res.data, ...prev]);
+        setExpenses(prev => [res.data, ...prev.filter(row => row.id !== res.data.id)]);
       }
       setReceiptFile(null);
       if (another) { setForm(emptyForm); setErrors({}); setExpenseImagePreview(null); } else { setShowModal(false); }

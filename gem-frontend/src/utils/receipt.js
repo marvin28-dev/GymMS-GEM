@@ -1,3 +1,4 @@
+import translations from '../i18n/translations';
 import { getAuth } from './auth';
 
 function readJSON(key, fallback) {
@@ -11,6 +12,7 @@ export function getGymInfo() {
   const g = readJSON(`gem_dash_${user.gymId}_gym`, {}) || {};
 
   return {
+    emailLanguage: g.settings?.emailLanguage === 'fr' ? 'fr' : 'en',
     name: g.name || user.gymName || 'GEM',
     location: g.location || '',
     phone: g.phone || g.altPhone || '',
@@ -65,10 +67,18 @@ export const RECEIPT_CSS = `
 
 // Opens the browser print dialog on a standalone receipt document, which is
 // how the user saves it as a PDF.
-export function printReceiptDocument({ title, bodyHtml }) {
+// The person receiving a receipt can speak a different language from the cashier.
+export function receiptLanguage(member) {
+  const lang = member?.language || getGymInfo().emailLanguage;
+  const t = key => key.split('.').reduce((node, part) => node?.[part], translations[lang]) ?? key;
+  const date = value => value ? new Date(value).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+  return { lang, t, date };
+}
+
+export function printReceiptDocument({ title, bodyHtml, lang = 'en' }) {
   const win = window.open('', '_blank', 'width=480,height=680');
   if (!win) return false;
-  win.document.write(`<html><head><title>${escapeHtml(title)}</title><style>${RECEIPT_CSS}</style></head><body>${bodyHtml}</body></html>`);
+  win.document.write(`<html lang="${escapeHtml(lang)}"><head><title>${escapeHtml(title)}</title><style>${RECEIPT_CSS}</style></head><body>${bodyHtml}</body></html>`);
   win.document.close();
   win.focus();
   win.print();

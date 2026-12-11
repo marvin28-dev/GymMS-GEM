@@ -7,7 +7,7 @@ export const FULL_ACCESS = 'Full Access';
 export const DEFAULT_ACCESS_TYPES = [];
 export const ACCESS_TYPES_KEY = 'gem_access_types';
 
-export const isFullAccess = (type) => String(type || '').trim().toLowerCase() === FULL_ACCESS.toLowerCase();
+export const isFullAccess = (type) => /^(full access|acces complet)$/.test(String(type || '').normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase());
 
 // The gym's own types: an older saved list may carry Full Access too
 export const ownAccessTypes = (list) => (Array.isArray(list) ? list : []).filter(type => !isFullAccess(type));

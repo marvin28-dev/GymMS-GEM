@@ -124,3 +124,40 @@ describe('a membership that has not started', () => {
     expect(res.body.error).toBe(`Membership not started yet (starts ${d} ${month} ${y})`);
   });
 });
+
+it('checks in a member by card, confined to their gym and replaceable', async () => {
+  const m = await addMember(api, gym.token, { accessCode: '88692', language: 'fr' });
+  const login = pin => api.post('/api/members/card/sign-in', { gymCode: gym.gymCode, memberCode: m.memberCode, pin });
+  expect((await login('11111')).status).toBe(401);
+  const { body } = await login('88692');
+  expect(body.language).toBe('fr');
+  expect(body.qr).toMatch(/^GEM1[.]/);
+  expect(body.accessCode).toBeUndefined();
+  const foreign = await registerGym(api);
+  expect((await checkIn({ qr: body.qr }, foreign.token)).status).toBe(400);
+  const path = '/api/members/' + m.id + '/card/replace';
+  expect((await api.post(path, {}, { token: desk.token })).status).toBe(403);
+  const replaced = await api.post(path, {}, { token: gym.token });
+  expect(replaced.status).toBe(200);
+  expect((await checkIn({ qr: body.qr })).status).toBe(400);
+  expect((await checkIn({ qr: replaced.body.qr })).body.member.id).toBe(m.id);
+});
+
+it('Other staff can read personal profile sections without gym-wide calendar access', async () => {
+  const person = await addStaff(api, gym, { role: 'other' });
+  const auth = { token: person.token };
+  for (const path of ['tasks?mine=true', 'calendar?mine=true', 'payroll/staff/' + person.id, 'timecards?staffId=' + person.id, 'pay-adjustments/staff/' + person.id]) {
+    expect((await api.get('/api/' + path, auth)).status, path).toBe(200);
+  }
+  expect((await api.get('/api/calendar', auth)).status).toBe(403);
+});
+
+it('a password change invalidates both active sessions immediately', async () => {
+  const owner = await registerGym(api);
+  const { gymCode, email, password, token } = owner;
+  const second = await api.post('/api/auth/login', { gymCode, email, password });
+  expect(second.status).toBe(200);
+  expect((await api.post('/api/auth/change-password', { currentPassword: password, newPassword: 'Updated-test-123' }, { token })).status).toBe(200);
+  for (const old of [token, second.body.token]) expect((await api.get('/api/auth/me', { token: old })).status).toBe(401);
+  expect((await api.post('/api/auth/login', { gymCode, email, password: 'Updated-test-123' })).status).toBe(200);
+});

@@ -404,7 +404,7 @@ export default function OperationsPage() {
     };
     // A refusal goes back to the dialog, which shows it
     const res = await createTask(payload);
-    setTasks(ts => [res.data, ...ts]);
+    setTasks(ts => [res.data, ...ts.filter(row => row.id !== res.data.id)]);
   };
 
   // ── Mobile layout ────────────────────────────────────────────────────────────

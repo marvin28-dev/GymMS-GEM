@@ -5,7 +5,11 @@ const notes = require('../controllers/memberNote.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 const { only, DESK, MANAGEMENT } = require('../middleware/access');
 
+const cards = require('../controllers/memberCard.controller');
+router.post('/card/sign-in', cards.signIn);
 router.use(authenticate);
+router.get('/:id/card', only(MANAGEMENT), cards.manage);
+router.post('/:id/card/replace', only(MANAGEMENT), cards.manage);
 router.get('/', ctrl.getAll);
 router.get('/:id', ctrl.getOne);
 router.post('/', only(DESK), ctrl.create);

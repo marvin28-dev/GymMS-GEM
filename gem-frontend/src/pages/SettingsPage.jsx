@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef, useMemo } from 'react';
-import { CloudUpload, Save, Sun, Moon, Check, Palette, Plus, Trash2, Languages, Eye, EyeOff, ChevronRight, ChevronLeft, X, RotateCcw, Lock } from 'lucide-react';
+import { CloudUpload, Save, Check, Palette, Plus, Trash2, Languages, Eye, EyeOff, ChevronRight, ChevronLeft, X, RotateCcw, Lock } from 'lucide-react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getMyGym, updateMyGym } from '../services/gym.service';
@@ -354,20 +354,6 @@ export default function SettingsPage() {
   };
 
   const [notifPrefs, setNotifPrefs] = useState(DEFAULT_NOTIF_PREFS);
-  // The language members are written to in (D-23), saved on the gym when chosen
-  const [emailLanguage, setEmailLanguage] = useState('en');
-  const [emailLanguageError, setEmailLanguageError] = useState('');
-  const chooseEmailLanguage = async (code) => {
-    const before = emailLanguage;
-    setEmailLanguage(code);
-    setEmailLanguageError('');
-    try {
-      await updateMyGym({ settings: { emailLanguage: code } });
-    } catch (err) {
-      setEmailLanguage(before);
-      setEmailLanguageError(err?.response?.data?.error || t('settings.saveFailed'));
-    }
-  };
   const [regFeeSettings, setRegFeeSettings] = useState({
     required: false, amount: 0, frequency: 'yearly', gracePeriod: 7,
   });
@@ -515,7 +501,6 @@ export default function SettingsPage() {
         // Payment and notification settings live on the gym, so every employee
         // on every device reads the same ones
         const s = g.settings || {};
-        setEmailLanguage(s.emailLanguage === 'fr' ? 'fr' : 'en');
         const loadedPayment = {
           currency: g.currency || DEFAULT_PAYMENT_SETTINGS.currency,
           methods: (s.payment?.methods?.length ? s.payment.methods : DEFAULT_PAYMENT_SETTINGS.methods),
@@ -657,24 +642,6 @@ export default function SettingsPage() {
     color: active ? 'var(--accent-gold)' : 'var(--text-secondary)',
     fontWeight: active ? 600 : 400, textAlign: 'left', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
   });
-
-  const emailLanguageCard = !sectionLoading && (
-    <div data-email-language role="group" aria-labelledby="gem-email-language-title" style={{ ...cardStyle, marginTop: 16 }}>
-      <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <div id="gem-email-language-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.emailLanguageTitle')}</div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.5 }}>{t('settings.emailLanguageDesc')}</div>
-      </div>
-      <div style={{ padding: 20, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[['en', 'English'], ['fr', 'Français']].map(([code, label]) => (
-          <button key={code} type="button" aria-pressed={emailLanguage === code} onClick={() => chooseEmailLanguage(code)}
-            style={{ flex: '1 1 120px', padding: '11px', borderRadius: 10, border: `2px solid ${emailLanguage === code ? 'var(--accent-gold)' : 'var(--border-subtle)'}`, background: emailLanguage === code ? 'var(--accent-gold-dim)' : 'var(--bg-elevated)', cursor: 'pointer', fontSize: 13, fontWeight: emailLanguage === code ? 600 : 400, color: emailLanguage === code ? 'var(--accent-gold)' : 'var(--text-secondary)', fontFamily: 'DM Sans' }}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {emailLanguageError && <div role="alert" style={{ padding: '0 20px 16px', fontSize: 12, color: 'var(--accent-red)', fontFamily: 'DM Sans' }}>{emailLanguageError}</div>}
-    </div>
-  );
 
   // Each section's panel, drawn by both layouts: on a phone they used to say
   // "open it on a computer" (D-40). They stack to one column there.
@@ -980,60 +947,6 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Quick dark/light toggle card */}
-          <div style={cardStyle}>
-            <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.quickToggle')}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>{t('settings.quickToggleDesc')}</div>
-            </div>
-            <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: currentTheme === 'light' ? 'rgba(251,191,36,0.15)' : 'rgba(96,165,250,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.3s' }}>
-                  {currentTheme === 'light'
-                    ? <Sun size={18} color="#d97706" />
-                    : <Moon size={18} color="var(--accent-blue)" />
-                  }
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
-                    {currentTheme === 'light' ? t('settings.lightModeActive') : t('settings.darkModeActive')}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {currentTheme === 'light' ? t('settings.switchToDark') : t('settings.switchToLight')}
-                  </div>
-                </div>
-              </div>
-              {/* Animated sun/moon pill toggle */}
-              <div
-                onClick={() => applyTheme(currentTheme === 'light' ? 'dark' : 'light')}
-                style={{
-                  width: 68, height: 34, borderRadius: 17, cursor: 'pointer', position: 'relative',
-                  background: currentTheme === 'light'
-                    ? 'linear-gradient(135deg, #fbbf24, #f59e0b)'
-                    : 'linear-gradient(135deg, #1e2a50, #3b4a6b)',
-                  transition: 'background 0.35s',
-                  boxShadow: currentTheme === 'light' ? '0 0 12px rgba(251,191,36,0.4)' : '0 0 12px rgba(60,80,150,0.4)',
-                  flexShrink: 0,
-                }}
-              >
-                <div style={{
-                  width: 26, height: 26, borderRadius: '50%',
-                  background: '#ffffff',
-                  position: 'absolute',
-                  top: 4,
-                  left: currentTheme === 'light' ? 38 : 4,
-                  transition: 'left 0.3s cubic-bezier(0.34,1.56,0.64,1)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
-                }}>
-                  {currentTheme === 'light'
-                    ? <Sun size={13} color="#f59e0b" strokeWidth={2.5} />
-                    : <Moon size={13} color="#6278a8" strokeWidth={2.5} />
-                  }
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -1090,7 +1003,6 @@ export default function SettingsPage() {
           </div>
           {ownLanguageError && <div role="alert" style={{ padding: '0 24px 20px', fontSize: 12, color: 'var(--accent-red)' }}>{ownLanguageError}</div>}
         </div>
-        {emailLanguageCard}
       </>)}
 
       {activeSection === 'payment' && !sectionLoading && (
@@ -1257,7 +1169,6 @@ export default function SettingsPage() {
             <div style={{ paddingTop: 16, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
               {notifSaved && <span style={{ fontSize: 12, color: '#34d399', display: 'flex', alignItems: 'center', gap: 4 }}><Check size={12} /> {t('settings.saved')}</span>}
               {notifError && <span style={{ fontSize: 12, color: 'var(--accent-red)' }}>{notifError}</span>}
-              {setupOpen && confirmedSections.has('notifications') && !notifSaved && <span style={{ fontSize: 12, color: '#34d399' }}>✓ {t('settings.saved')}</span>}
               {notifDirty && <button style={revertBtn} onClick={revertNotif}><RotateCcw size={13} /> {t('settings.revertChanges')}</button>}
               <button style={{ ...primaryBtn, opacity: (notifSaving || (!notifDirty && !setupOpen)) ? 0.6 : 1 }} onClick={saveNotifPrefs} disabled={notifSaving || (!notifDirty && !setupOpen)}>
                 <Save size={13} />{notifSaving ? t('common.saving') : t('common.saveChanges')}
@@ -1315,8 +1226,7 @@ export default function SettingsPage() {
         </div>
         <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
           {justConfirmed === 'packages'
-            ? <span style={{ fontSize: 12, color: '#34d399', display: 'flex', alignItems: 'center', gap: 5 }}><Check size={12} /> {t('common.saved')}</span>
-            : setupOpen && confirmedSections.has('packages') && <span style={{ fontSize: 12, color: '#34d399', display: 'flex', alignItems: 'center', gap: 5 }}><Check size={12} /> {t('settings.packageSettingsConfirmed')}</span>}
+            && <span style={{ fontSize: 12, color: '#34d399', display: 'flex', alignItems: 'center', gap: 5 }}><Check size={12} /> {t('common.saved')}</span>}
           <button style={{ ...primaryBtn, opacity: confirmingSection === 'packages' ? 0.6 : 1 }} disabled={confirmingSection === 'packages'} onClick={() => markConfirmed('packages')}>
             <Save size={13} /> {confirmingSection === 'packages' ? t('common.saving') : !setupOpen ? t('common.saveChanges') : confirmedSections.has('packages') ? t('settings.reconfirm') : t('settings.confirmPackageSettings')}
           </button>
@@ -1416,7 +1326,6 @@ export default function SettingsPage() {
                       </div>
                     </div>
                     ) : sectionPanels}
-                    {activeSection === 'language' && emailLanguageCard}
                   </div>
                 )}
               </div>

@@ -1779,11 +1779,11 @@ export default function MembersPage() {
         {/* Modals */}
         {showAddMember && (
           <AddMemberModal open={showAddMember} packagesList={packagesList} gymData={gymData} onClose={() => setShowAddMember(false)}
-            onCreated={(id, m) => { setMembersList(p => [m, ...p]); setShowAddMember(false); }} />
+            onCreated={(id, m) => { setMembersList(p => [m, ...p.filter(row => row.id !== m.id)]); setShowAddMember(false); }} />
         )}
         {showAddVisitor && (
           <AddVisitorModal open={showAddVisitor} packagesList={packagesList} gymData={gymData} onClose={() => setShowAddVisitor(false)}
-            onCreated={(id, m) => { setMembersList(p => [m, ...p]); setShowAddVisitor(false); }} />
+            onCreated={(id, m) => { setMembersList(p => [m, ...p.filter(row => row.id !== m.id)]); setShowAddVisitor(false); }} />
         )}
       </div>
     );

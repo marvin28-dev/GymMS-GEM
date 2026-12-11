@@ -542,7 +542,9 @@ export default function StaffPage() {
 
   const liveTick = useLiveTick();
   useEffect(() => {
-    getStaffApi().then(res => setStaffList(res.data || [])).catch(console.error).finally(() => setStaffLoading(false));
+    let active = true;
+    getStaffApi().then(res => { if (active) setStaffList(res.data || []); }).catch(console.error).finally(() => { if (active) setStaffLoading(false); });
+    return () => { active = false; };
   }, [liveTick]);
 
   // Keep the cache in step with the list so a return visit shows the current
@@ -603,6 +605,7 @@ export default function StaffPage() {
     try {
       if (modalMode === 'edit' && editingStaff) {
         const res = await updateStaff(editingStaff.id, payload);
+        if (payload.language && res.data.language !== payload.language) { setSaveError(t('common.languageNotSaved')); return; }
         setStaffList(prev => prev.map(s => s.id === editingStaff.id ? { ...s, ...res.data } : s));
         // Your own language changes the screen at once
         if (String(editingStaff.id) === String(getAuth()?.user?.id) && res.data?.language) {
@@ -633,7 +636,7 @@ export default function StaffPage() {
         if (note) {
           try { await addStaffNote(s.id, note); } catch { photoProblem = photoProblem || t('staff.noteFailedAfterCreate'); }
         }
-        setStaffList(prev => [s, ...prev]);
+        setStaffList(prev => [s, ...prev.filter(row => row.id !== s.id)]);
         setModalOpen(false);
         navigate(`/staff/${s.id}`, {
           state: {

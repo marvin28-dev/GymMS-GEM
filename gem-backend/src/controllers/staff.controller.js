@@ -154,6 +154,10 @@ async function getOne(req, res) {
     delete staff.photoId;
   }
 
+  if (req.user.role === 'other' && staff.id === req.user.id) {
+    const gym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { payDay: true } });
+    staff.gymPayDay = gym?.payDay;
+  }
   res.json(staff);
 }
 
@@ -241,6 +245,8 @@ async function create(req, res) {
     if (Number.isFinite(d)) data.payDay = Math.min(28, Math.max(1, Math.trunc(d)));
   }
 
+  const confirmation = newConfirmation();
+  Object.assign(data, confirmation.data);
   let staff;
   try {
     staff = await prisma.staff.create({ data, select: STAFF_SELECT });
@@ -269,8 +275,9 @@ async function create(req, res) {
   prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { name: true, code: true, settings: true, logo: true, phone: true, email: true, website: true, location: true, city: true, country: true } })
     .then(gym => {
       // Settings can switch this off for gyms that hand accounts over in person
-      if (!gym || gym.settings?.notifications?.welcomeEmail === false) return null;
-      return sendWelcomeEmail({ staff, gym });
+      if (!gym) return null;
+      if (gym.settings?.notifications?.welcomeEmail === false) return sendConfirmation({ staff, gym, token: confirmation.token });
+      return sendWelcomeEmail({ staff, gym, token: confirmation.token });
     })
     .catch(err => console.error('Welcome email failed:', err.message));
 

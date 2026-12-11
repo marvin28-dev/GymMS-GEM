@@ -89,6 +89,7 @@ model Staff {
   schedule           Json?
   scheduleOverrides  Json?
   staffNotes         Json?
+  sessionVersion     Int      @default(0)
   passwordHash       String
   avatarColor        String?
   photo              String?
@@ -200,6 +201,7 @@ model PayAdjustment {
 }
 
 model Member {
+  cardVersion            Int          @default(0)
   id                     String       @id @default(cuid())
   gymId                  String
   memberCode             String       @unique

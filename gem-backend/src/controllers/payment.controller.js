@@ -21,7 +21,7 @@ const TYPE_MAP = {
 // a new payment has the same shape: without the member, the row a screen adds
 // at once read "-" until the list was next loaded.
 const PAYMENT_WITH = {
-  member: { select: { id: true, firstName: true, lastName: true, avatarColor: true, photo: true } },
+  member: { select: { id: true, language: true, firstName: true, lastName: true, avatarColor: true, photo: true } },
   staff:  { select: { id: true, firstName: true, lastName: true, photo: true } },
 };
 

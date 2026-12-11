@@ -1,3 +1,4 @@
+const { endSessions } = require('../utils/liveHub');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -257,7 +258,7 @@ async function adoptLanguage(staff, screenLanguage) {
 // employee's shift is not started here: the desk asks them, and they choose.
 function openSession(staff, gym) {
   const token = jwt.sign(
-    { id: staff.id, gymId: gym.id, role: staff.role, email: staff.email },
+    { id: staff.id, gymId: gym.id, role: staff.role, email: staff.email, version: staff.sessionVersion },
     process.env.JWT_SECRET,
     { expiresIn: '8h', jwtid: crypto.randomUUID() }
   );
@@ -363,7 +364,7 @@ async function setFirstPassword(req, res) {
   const passwordHash = await bcrypt.hash(String(password), 10);
   const updated = await prisma.staff.update({
     where: { id: staff.id },
-    data: { passwordHash, mustSetPassword: false, resetToken: null, resetTokenExpiry: null },
+    data: { passwordHash, sessionVersion: { increment: 1 }, mustSetPassword: false, resetToken: null, resetTokenExpiry: null },
   }).then(saved => adoptLanguage(saved, req.body.language));
 
   logActivity(null, {
@@ -552,9 +553,10 @@ async function resetPassword(req, res) {
   const passwordHash = await bcrypt.hash(String(password), 10);
   await prisma.staff.update({
     where: { id: staff.id },
-    data: { passwordHash, mustSetPassword: false, resetToken: null, resetTokenExpiry: null },
+    data: { passwordHash, sessionVersion: { increment: 1 }, mustSetPassword: false, resetToken: null, resetTokenExpiry: null },
   });
 
+  endSessions(staff.gymId, staff.id);
   logActivity(null, { gymId: staff.gymId, actor: asActor(staff), category: 'security', action: 'auth.password_reset', summary: 'Reset their password with an email link' });
   res.json({ message: 'Password updated successfully.' });
 }
@@ -585,7 +587,8 @@ async function changePassword(req, res) {
   if (!valid) return res.status(400).json({ error: 'Current password is incorrect' });
 
   const passwordHash = await bcrypt.hash(String(newPassword), 10);
-  await prisma.staff.update({ where: { id: req.user.id }, data: { passwordHash } });
+  await prisma.staff.update({ where: { id: req.user.id }, data: { passwordHash, sessionVersion: { increment: 1 }, resetToken: null, resetTokenExpiry: null } });
+  endSessions(req.user.gymId, req.user.id);
   logActivity(req, { category: 'security', action: 'auth.password_changed', summary: 'Changed their password' });
   res.json({ message: 'Password changed successfully' });
 }

@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useMemo, useRef } from 'react';
+﻿import CardScanner from '../components/CardScanner';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getCurrencySymbol, formatMoney } from '../utils/currency';
 import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -869,7 +870,7 @@ export default function FrontDeskPage() {
   const addCheckinToList = (member, type = 'member', kind = null, record = null) => {
     const timeLabel = new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' });
     setTodayCheckins(prev => [{
-      id: `local-${Date.now()}`,
+      id: record?.id || `local-${Date.now()}`,
       checkIn: new Date().toISOString(),
       type,
       kind,
@@ -878,7 +879,7 @@ export default function FrontDeskPage() {
       member,
       balanceAtCheckIn: record?.balanceAtCheckIn ?? (Number(member.balance) || 0),
       statusAtCheckIn: record?.statusAtCheckIn ?? member.status,
-    }, ...prev]);
+    }, ...prev.filter(row => !record?.id || row.id !== record.id)]);
     setOpsActivity(prev => [{
       type: 'checkin',
       text: `${member.firstName} ${member.lastName} checked in`,
@@ -1072,7 +1073,7 @@ export default function FrontDeskPage() {
       const left = Object.fromEntries((res.data.stock || []).map(s => [s.id, s.stock]));
       setProductsData(prev => prev.map(p => (p.id in left ? { ...p, stock: left[p.id] } : p)));
       setDaySales(prev => [...prev, { total: res.data.total, items: cart.reduce((s,i)=>s+i.qty,0), time: new Date().toLocaleTimeString(getDateLocale(),{hour:'2-digit',minute:'2-digit'}) }]);
-      if (salesDayRef.current === getTodayStr()) setShownSales(prev => [res.data, ...prev]);
+      if (salesDayRef.current === getTodayStr()) setShownSales(prev => [res.data, ...prev.filter(row => row.id !== res.data.id)]);
       else setSalesDay(getTodayStr());
       setSaleSuccess(true); setCart([]);
       setTimeout(() => setSaleSuccess(false), 3000);
@@ -1457,6 +1458,11 @@ export default function FrontDeskPage() {
           <div data-fdtour="checkin-search" style={{ display:'flex', flexDirection:'column', alignItems:'center', padding:'24px 28px', overflowY:'auto' }}>
             <div style={{ width:'100%', maxWidth:440 }}>
               <div style={{ fontSize:10, fontWeight:700, letterSpacing:'1.5px', color:'var(--text-muted)', marginBottom:16, fontFamily:'DM Sans', textAlign:'center' }}>{t('frontDesk.checkInMemberOrStaff')}</div>
+              <CardScanner onChecked={data => {
+                resetCheckin();
+                const member = membersList.find(m => m.id === data.member.id) || data.member;
+                addCheckinToList(applyCheckInResult(member, { data }), 'member', data.kind || null, data);
+              }} />
               {/* Search */}
               <div style={{ position:'relative', marginBottom:20 }}>
                 <Search size={16} style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', color:'var(--text-muted)', pointerEvents:'none' }}/>
@@ -2146,7 +2152,7 @@ export default function FrontDeskPage() {
             const timeLabel = new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' });
             const pkg = packagesList.find(p => p.id === newMember.packageId);
             const fullName = `${newMember.firstName} ${newMember.lastName}`;
-            setMembersList(prev => [newMember, ...prev]);
+            setMembersList(prev => [newMember, ...prev.filter(row => row.id !== newMember.id)]);
             setDayRegs(prev => [{ name: fullName, type: 'Membership', amount: pkg?.price || 0, time: timeLabel }, ...prev]);
             setTodaySignups(prev => [{ name: fullName, package: pkg?.name || '', time: timeLabel }, ...prev]);
             setOpsActivity(prev => [{ type: 'signup', text: `${fullName} registered as member`, time: timeLabel }, ...prev]);
@@ -2165,7 +2171,7 @@ export default function FrontDeskPage() {
             const timeLabel = new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' });
             const pkg = packagesList.find(p => p.id === newMember.packageId);
             const fullName = `${newMember.firstName} ${newMember.lastName}`;
-            setMembersList(prev => [newMember, ...prev]);
+            setMembersList(prev => [newMember, ...prev.filter(row => row.id !== newMember.id)]);
             setDayRegs(prev => [{ name: fullName, type: 'Visitor', amount: pkg?.price || 0, time: timeLabel }, ...prev]);
             setTodaySignups(prev => [{ name: fullName, package: pkg?.name || '', time: timeLabel }, ...prev]);
             setOpsActivity(prev => [{ type: 'signup', text: `${fullName} registered as visitor`, time: timeLabel }, ...prev]);

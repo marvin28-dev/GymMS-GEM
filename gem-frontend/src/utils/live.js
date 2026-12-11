@@ -1,3 +1,4 @@
+import api from '../services/api';
 import { getAuth } from './auth';
 import { notifyDataChanged, LIVE_CHANGED, CLIENT_ID } from './events';
 
@@ -32,6 +33,10 @@ async function open(t) {
   source.onmessage = (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.resource === 'sessions') {
+      if (getAuth()?.token === t) api.get('/auth/me').catch(() => {});
+      return;
+    }
     // This tab announced its own writes the moment they succeeded (services/api.js)
     if (msg.origin && msg.origin === CLIENT_ID) return;
     announce(msg);

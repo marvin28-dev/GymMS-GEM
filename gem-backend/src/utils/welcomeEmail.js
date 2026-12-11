@@ -1,3 +1,4 @@
+const { confirmBlock } = require('./emailConfirm');
 const { Resend } = require('resend');
 const { deliver } = require('./sendEmail');
 const E = require('./emailLayout');
@@ -13,7 +14,7 @@ function getResend() {
   return new Resend(process.env.RESEND_API_KEY);
 }
 
-function welcomeHtml({ staff, gym, loginUrl }) {
+function welcomeHtml({ staff, gym, loginUrl, token }) {
   const lang = languageOf(staff), T = textFor(staff), W = T.welcome;
   const body = [
     E.greeting(staff.firstName, lang),
@@ -22,6 +23,7 @@ function welcomeHtml({ staff, gym, loginUrl }) {
       { label: W.gymCode, value: gym.code, mono: true },
       { label: W.yourEmail, value: staff.email },
     ]),
+    token ? confirmBlock(token, T) : '',
     E.button(loginUrl, T.signInButton),
     `<div style="font-family:'Manrope','Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;font-weight:800;color:#16161d;margin:0 0 12px;">${E.esc(W.firstTime)}</div>`,
     E.steps(W.steps),
@@ -32,7 +34,7 @@ function welcomeHtml({ staff, gym, loginUrl }) {
 }
 
 // Never throws: an employee's account is made whether or not the email lands.
-async function sendWelcomeEmail({ staff, gym }) {
+async function sendWelcomeEmail({ staff, gym, token }) {
   if (!staff?.email) return { sent: false, why: 'no email address' };
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
   const loginUrl = `${frontendUrl}/${encodeURIComponent(gym.code)}/login`;
@@ -41,7 +43,7 @@ async function sendWelcomeEmail({ staff, gym }) {
       from: E.sender(gym.name),
       to: staff.email,
       subject: textFor(staff).welcome.subject(gym.name),
-      html: welcomeHtml({ staff, gym, loginUrl }),
+      html: welcomeHtml({ staff, gym, loginUrl, token }),
     }, gym);
     return { sent: true };
   } catch (err) {

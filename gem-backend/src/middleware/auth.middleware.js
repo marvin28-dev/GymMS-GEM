@@ -85,7 +85,13 @@ async function authenticate(req, res, next) {
   let account;
   try {
     if (payload.jti && await isRevoked(payload.jti)) return res.status(401).json(SIGNED_OUT);
-    account = await currentAccount(payload.id);
+    // Password changes must take effect even on another server with a warm account cache.
+    const [current, session] = await Promise.all([
+      currentAccount(payload.id),
+      prisma.staff.findUnique({ where: { id: payload.id }, select: { sessionVersion: true } }),
+    ]);
+    account = current;
+    if (session && (payload.version ?? 0) !== session.sessionVersion) return res.status(401).json(SIGNED_OUT);
   } catch (err) {
     console.error('Account check failed:', err.message);
     return res.status(503).json({ error: 'Could not confirm your account. Try again.' });
@@ -120,6 +126,7 @@ const OTHER_MAY_REACH = ['/api/auth', '/api/live', '/api/staff', '/api/notificat
 function confineOther(req, res, next) {
   if (req.user?.role !== 'other') return next();
   const path = req.baseUrl || req.originalUrl || '';
+  if (req.method === 'GET' && req.path === '/' && req.query.mine === 'true' && ['/api/tasks', '/api/calendar'].includes(path)) return next();
   if (OTHER_MAY_REACH.some(p => path.startsWith(p))) return next();
   return res.status(403).json({ error: 'Your account only opens your own profile.' });
 }

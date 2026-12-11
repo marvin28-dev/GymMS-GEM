@@ -1,3 +1,4 @@
+const { isFullAccess } = require('../utils/accessTypes');
 const prisma = require('../utils/prisma');
 const { logActivity, changesBetween, describeChanges, money } = require('../utils/activityLog');
 
@@ -26,6 +27,7 @@ function readPackage(body, creating) {
   for (const key of ['code', 'duration', 'access', 'description']) {
     if (body[key] !== undefined) data[key] = body[key] === null || String(body[key]).trim() === '' ? null : String(body[key]).trim();
   }
+  if (data.access?.split(',').some(isFullAccess)) data.access = 'Full Access';
   if (body.sessions !== undefined) data.sessions = String(body.sessions ?? '').trim() || 'Unlimited';
   if (body.isVisitor !== undefined) data.isVisitor = flag(body.isVisitor);
   if (creating || body.price !== undefined) {
@@ -52,6 +54,7 @@ function readPackage(body, creating) {
   else if (body.status !== undefined) data.isActive = body.status !== 'inactive';
   // A membership package says what one day costs, for a member whose
   // membership has lapsed; a visitor bundle is sold by the pass instead
+  if (creating && data.isVisitor && !data.access?.split(',').some(a => a.trim())) return { error: 'Choose an access type.', field: 'access' };
   if (creating && !data.isVisitor && data.dayPassPrice == null) return { error: 'Enter the day pass price.', field: 'dayPassPrice' };
   return { data };
 }

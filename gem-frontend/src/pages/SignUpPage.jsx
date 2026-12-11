@@ -421,7 +421,7 @@ function WelcomeStep({ onStart, onDemo, onSignIn }) {
           </button>
         </div>
 
-        <SupportLinks inline label={t('signup.welcomeSupport')} style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }} />
+        <SupportLinks label={t('signup.welcomeSupport')} style={{ textAlign: 'center', marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }} />
       </div>
     );
   }
@@ -524,7 +524,7 @@ function WelcomeStep({ onStart, onDemo, onSignIn }) {
           ))}
         </div>
 
-        <SupportLinks inline label={t('signup.welcomeSupport')} style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }} />
+        <SupportLinks label={t('signup.welcomeSupport')} style={{ textAlign: 'center', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }} />
       </div>
     </div>
   );

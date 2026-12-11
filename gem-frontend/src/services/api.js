@@ -22,7 +22,7 @@ api.interceptors.request.use((config) => {
 // login page, with no message. Trying to sign in again is what tells them why.
 // This applies to every request, including the credential checks that are
 // otherwise allowed to fail without signing out.
-const SIGN_OUT_CODES = new Set(['ACCOUNT_DEACTIVATED', 'ACCOUNT_GONE']);
+const SIGN_OUT_CODES = new Set(['ACCOUNT_DEACTIVATED', 'ACCOUNT_GONE', 'SIGNED_OUT']);
 
 // A screen's requests all fail at once. Only the first may act: by the time
 // the second arrives the gym code has been cleared with the rest of the

@@ -1,10 +1,11 @@
+import { showInLanguage } from './utils/language';
 import { startLive } from './utils/live';
 import { useState, useEffect, useRef } from 'react';
 import { Clock } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { useDialogFocus } from './hooks/useDialogFocus';
 import AppRoutes from './routes/AppRoutes';
-import { isAuthed, isDemoMode, clearAuth, touchActivity, isInactive, getHomeRoute, getAuth, updateSessionGym, signInPath } from './utils/auth';
+import { isAuthed, isDemoMode, clearAuth, touchActivity, isInactive, getHomeRoute, getAuth, updateSessionUser, updateSessionGym, signInPath } from './utils/auth';
 import { setSessionPhoto } from './utils/sessionPhoto';
 import { readStored } from './utils/storage';
 import api from './services/api';
@@ -58,6 +59,10 @@ function useSessionCheck() {
           // the old one until they signed in again.
           const me = res.data || {};
           const auth = getAuth();
+          if (me.language && auth?.user?.id === me.id && auth.user.language !== me.language) {
+            updateSessionUser({ language: me.language });
+            if (!window.location.pathname.startsWith('/front-desk')) showInLanguage(me.language);
+          }
           const changed = auth?.user && (
             (me.gymCurrency || null) !== (auth.user.gymCurrency || null) ||
             (me.gymCountry || null) !== (auth.user.gymCountry || null)

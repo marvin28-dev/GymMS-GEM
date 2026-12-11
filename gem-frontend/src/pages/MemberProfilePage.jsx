@@ -1,4 +1,5 @@
-﻿import MemberProgressTab from '../components/MemberProgressTab';
+﻿import { MemberCard } from '../components/MemberCard';
+import MemberProgressTab from '../components/MemberProgressTab';
 import MemberCoachRow from '../components/MemberCoachRow';
 import ManagerAuthModal from '../components/ui/ManagerAuthModal';
 import useLiveRefresh from '../hooks/useLiveRefresh';
@@ -44,7 +45,7 @@ import { getForMember as getMemberMessages } from '../services/communications.se
 import SendMessageModal from '../components/SendMessageModal';
 import { uploadPhoto } from '../services/upload.service';
 import { fmtDate, fmtTime, todayStr, dayStr } from '../utils/date';
-import { getGymInfo, gymContactFooterHtml, printReceiptDocument, escapeHtml } from '../utils/receipt';
+import { getGymInfo, gymContactFooterHtml, receiptLanguage, printReceiptDocument, escapeHtml } from '../utils/receipt';
 import { packageAllowance } from '../utils/packages';
 import DialogBox from '../components/ui/DialogBox';
 import Avatar from '../components/ui/Avatar';
@@ -405,26 +406,29 @@ function AddPaymentModal({ open, onClose, onSave, member }) {
 function PaymentDetailModal({ open, onClose, payment, member }) {
   const { t } = useLanguage();
   if (!payment) return null;
-  const today = fmtDate(new Date()) + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 
   const handleDownload = () => {
+    const { lang, t, date } = receiptLanguage(member);
+    const today = date(new Date()) + ' ' + new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     const gym = getGymInfo();
     const row = (label, value) =>
       `<div class="row"><span class="label">${escapeHtml(label)}</span><span>${escapeHtml(value ?? '')}</span></div>`;
 
     printReceiptDocument({
-      title: `Receipt ${payment.reference}`,
+      lang,
+      title: `${t('memberProfile.paymentReceiptTitle')} ${payment.reference}`,
       bodyHtml: `
         <h2>${escapeHtml(gym.name.toUpperCase())}</h2>
         <div class="sub">${escapeHtml(t('memberProfile.paymentReceiptHeader'))}</div>
         <hr/>
         ${row(t('memberProfile.receiptReference'), payment.reference)}
-        ${row(t('memberProfile.receiptDate'), payment.date)}
+        ${row(t('memberProfile.receiptDate'), date(payment.createdAt))}
         ${row(t('common.name'), `${member?.firstName ?? ''} ${member?.lastName ?? ''}`.trim())}
         ${row(t('payments.memberId'), member?.memberCode || member?.id)}
         <hr/>
         ${row(t('memberProfile.receiptDescription'), payment.description)}
-        ${row(t('memberProfile.receiptMethod'), payment.method)}
+        ${row(t('memberProfile.receiptMethod'), payment.methodKey ? t(payment.methodKey) : payment.method)}
         ${row(t('memberProfile.receiptRecordedBy'), payment.recordedBy)}
         <hr/>
         <div class="amount">${escapeHtml(payment.amount)}</div>
@@ -2527,6 +2531,7 @@ export default function MemberProfilePage({ memberId: propId, onBack, fromFrontD
           );
         })()}
 
+        {canViewCode && <MemberCard key={member.id} id={member.id} />}
         {/* Access Code row */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{t('memberProfile.accessCode')}</span>
@@ -2793,6 +2798,8 @@ export default function MemberProfilePage({ memberId: propId, onBack, fromFrontD
   const methodOf = (m) => PAYMENT_METHODS.find(x => x.api === m || x.key === canonicalMethod(m));
   const payments = (member?.payments || []).map(p => ({
     id:          p.id,
+    createdAt:   p.createdAt,
+    methodKey:   methodOf(p.method)?.labelKey,
     date:        fmtDate(p.createdAt),
     amount:      formatMoney(p.amount),
     // Stored as a code (mobile_money); shown by name, coloured by kind

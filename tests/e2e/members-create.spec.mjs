@@ -36,7 +36,7 @@ test('a new member is created with their photo', async ({ page }) => {
 
 test('a refused check-in right after adding a visitor says why', async ({ page }) => {
   const owner = await registerGym();
-  await call('POST', '/packages', { token: owner.token, body: { name: 'Five Visits', price: 5000, sessions: 5, isVisitor: true, durationDays: 30, status: 'active' } });
+  await call('POST', '/packages', { token: owner.token, body: { name: 'Five Visits', price: 5000, sessions: 5, isVisitor: true, access: 'Full Access', durationDays: 30, status: 'active' } });
   await signIn(page, owner);
   await page.goto('/members');
   await page.route('**/api/attendance/checkin', route => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Refused at the door for the test' }) }));

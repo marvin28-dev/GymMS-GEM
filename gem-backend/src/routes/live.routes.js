@@ -19,7 +19,7 @@ function sweep(now = Date.now()) {
 router.post('/ticket', authenticate, (req, res) => {
   sweep();
   const ticket = crypto.randomBytes(32).toString('hex');
-  tickets.set(ticket, { staffId: req.user.id, gymId: req.user.gymId, tokenExp: req.user.exp, expiresAt: Date.now() + TICKET_LIFE });
+  tickets.set(ticket, { version: req.user.version ?? 0, staffId: req.user.id, gymId: req.user.gymId, tokenExp: req.user.exp, expiresAt: Date.now() + TICKET_LIFE });
   res.set('Cache-Control', 'no-store');
   res.json({ ticket });
 });
@@ -29,8 +29,8 @@ router.get('/', async (req, res) => {
   const t = tickets.get(id);
   tickets.delete(id);
   if (!t || t.expiresAt <= Date.now()) return res.status(401).json({ error: 'Invalid or expired ticket' });
-  const account = await prisma.staff.findUnique({ where: { id: t.staffId }, select: { gymId: true, isActive: true } }).catch(logFailure('Checking the live stream account'));
-  if (!account || !account.isActive || account.gymId !== t.gymId) return res.status(401).json({ error: 'Unauthorized' });
+  const account = await prisma.staff.findUnique({ where: { id: t.staffId }, select: { gymId: true, isActive: true, sessionVersion: true } }).catch(logFailure('Checking the live stream account'));
+  if (!account || account.sessionVersion !== t.version || !account.isActive || account.gymId !== t.gymId) return res.status(401).json({ error: 'Unauthorized' });
 
   res.set({
     'Content-Type': 'text/event-stream',
@@ -40,6 +40,7 @@ router.get('/', async (req, res) => {
   });
   res.flushHeaders();
   res.write('retry: 3000\n\n');
+  res.locals.staffId = t.staffId;
   const unsubscribe = subscribe(account.gymId, res);
   // Proxies close a stream that stays silent, so say something every 25s
   const beat = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* closing */ } }, 25000);

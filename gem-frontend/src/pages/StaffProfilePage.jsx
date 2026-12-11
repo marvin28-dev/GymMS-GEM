@@ -18,7 +18,7 @@ import { languageName, showInLanguage } from '../utils/language';
 import GemSelect from '../components/ui/GemSelect';
 import { getOne as getStaffMember, getCode as getStaffCode, regenerateCode as regenerateStaffCode, update as updateStaff, addNote as addStaffNote, resendInvite as resendStaffInvite } from '../services/staff.service';
 import { uploadPhoto } from '../services/upload.service';
-import { getAuth, getRole, MIN_PASSWORD, updateSessionUser } from '../utils/auth';
+import { getAuth, getRole, clearAuth, MIN_PASSWORD, updateSessionUser } from '../utils/auth';
 import { jobOf, departmentOfRole, assigneeName } from '../utils/departments';
 import { getAll as getTasks, update as updateTask } from '../services/tasks.service';
 import { getAll as getCalendar } from '../services/calendar.service';
@@ -260,6 +260,7 @@ export default function StaffProfilePage() {
   });
   const [loadingStaff, setLoadingStaff] = useState(!location.state?.newStaff);
   const setup = useSetupStatus();
+  const profileRequest = useRef(0);
   const [loadError, setLoadError] = useState(null);
 
   // What you may do here depends on who this is: someone below you, yourself,
@@ -495,10 +496,11 @@ export default function StaffProfilePage() {
   }, [id, retryTick]);
 
   useEffect(() => {
+    if (role === 'other') return;
     getMyGym()
       .then(res => setGymPayDay(res.data?.payDay != null ? String(res.data.payDay) : ''))
       .catch(markFailed(setSectionFailed, 'pay'));
-  }, [retryTick]);
+  }, [retryTick, role]);
 
   // Change password
   const [showChangePw, setShowChangePw] = useState(false);
@@ -525,8 +527,10 @@ export default function StaffProfilePage() {
     // Someone just added shows straight away from what the form sent, but the
     // record still loads, so fields the form did not carry are not left blank
     setLoadError(null);
+    const request = ++profileRequest.current;
     getStaffMember(id)
       .then(res => {
+        if (request !== profileRequest.current) return;
         const s = res.data;
         setMemberData({
           ...s,
@@ -558,11 +562,13 @@ export default function StaffProfilePage() {
           setScheduleOverrides(s.scheduleOverrides);
         }
         if (Array.isArray(s.staffNotes)) setNotes(s.staffNotes);
+        if (role === 'other') setGymPayDay(String(s.gymPayDay ?? ''));
         setPayDay(s.payDay != null ? String(s.payDay) : '');
         // Load timecards for this staff member
         getTimecards({ staffId: s.id }).then(r => setTimecards(r.data || [])).catch(markFailed(setSectionFailed, 'pay', true));
       })
       .catch(err => {
+        if (request !== profileRequest.current) return;
         console.error('Failed to load staff:', err);
         const status = err?.response?.status;
         if (status === 404) {
@@ -573,8 +579,8 @@ export default function StaffProfilePage() {
           setLoadError('server_error');
         }
       })
-      .finally(() => setLoadingStaff(false));
-  }, [id, liveTick, retryTick]);
+      .finally(() => { if (request === profileRequest.current) setLoadingStaff(false); });
+  }, [id, liveTick, retryTick, role]);
 
 
   useEffect(() => {
@@ -582,7 +588,7 @@ export default function StaffProfilePage() {
     const staffDisplayName = `${memberData.firstName || ''} ${memberData.lastName || ''}`.trim() || memberData.name || '';
     const myJob = jobOf(memberData.role);
     const inGroup = (group) => group === 'management' && ['general_manager', 'manager'].includes(memberData.role);
-    getTasks()
+    getTasks(role === 'other' ? { mine: true } : undefined)
       .then(res => {
         // Every task this person is on: theirs by name, their job's, their
         // department's, or one they raised. Each is tagged with how it reaches
@@ -600,7 +606,7 @@ export default function StaffProfilePage() {
         setLocalTasks(tagged);
       })
       .catch(markFailed(setSectionFailed, 'tasks'));
-  }, [memberData?.id, id, liveTick, retryTick]);
+  }, [memberData?.id, id, liveTick, retryTick, role]);
 
   // This person's own calendar: the classes they run and the gym events they
   // have accepted. An event they were invited to but have not accepted does not
@@ -609,7 +615,7 @@ export default function StaffProfilePage() {
   useEffect(() => {
     if (!memberData) return;
     const parseIds = (raw) => { try { return JSON.parse(raw || '[]'); } catch { return []; } };
-    getCalendar()
+    getCalendar(role === 'other' ? { mine: true } : undefined)
       .then(res => {
         const mine = (res.data || []).filter(ev => {
           if (ev.isPrivate) return false; // a colleague's diary is not shown here
@@ -635,7 +641,7 @@ export default function StaffProfilePage() {
         setCalItems(mine);
       })
       .catch(markFailed(setSectionFailed, 'calendar'));
-  }, [memberData?.id, id, liveTick, retryTick]);
+  }, [memberData?.id, id, liveTick, retryTick, role]);
 
   if (loadingStaff) {
     // Where the profile will appear, in its shape
@@ -1097,6 +1103,10 @@ export default function StaffProfilePage() {
     }
     try {
       const res = await updateStaff(id, apiFields);
+      if (apiFields.language && apiFields.language !== res.data.language) { setEditError(t('common.languageNotSaved')); return; }
+      // Ignore any older profile read still in flight when this edit was saved.
+      profileRequest.current++;
+      setLoadingStaff(false);
       // Pay & Earnings reads the salary from its own state, not from memberData,
       // so a figure saved here has to be pushed into it or the tab shows the old
       // one until the page is reloaded.
@@ -1175,7 +1185,9 @@ export default function StaffProfilePage() {
     setPwSaving(true);
     try {
       await api.post('/auth/change-password', { currentPassword: pwForm.current, newPassword: pwForm.next });
+      clearAuth();
       setPwSuccess(true);
+      window.location.replace('/login');
       setPwForm({ current: '', next: '', confirm: '' });
       setTimeout(() => { setPwSuccess(false); setShowChangePw(false); }, 2000);
     } catch (err) {
@@ -1220,7 +1232,7 @@ export default function StaffProfilePage() {
         month,
         note: adjForm.note.trim() || undefined,
       });
-      setAdjustments(prev => [res.data, ...prev]);
+      setAdjustments(prev => [res.data, ...prev.filter(row => row.id !== res.data.id)]);
       setShowAdjModal(false);
     } catch (err) {
       setAdjError(err?.response?.data?.error || t('staff.adjSaveFailed'));
@@ -1346,7 +1358,7 @@ export default function StaffProfilePage() {
         month: issuePayForm.month,
         note: issuePayForm.note || undefined,
       });
-      setPayRecords(prev => [res.data, ...prev]);
+      setPayRecords(prev => [res.data, ...prev.filter(row => row.id !== res.data.id)]);
       // One-time items for that period were consumed into the record
       setAdjustments(prev => prev.filter(a => a.recurring || a.month !== issuePayForm.month));
       setShowIssuePayModal(false);

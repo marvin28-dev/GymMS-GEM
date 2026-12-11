@@ -87,7 +87,12 @@ async function checkIn(req, res) {
   const triesKey = `${gymId}:${req.user.id}`;
 
   const where = { gymId };
-  if (accessCode) {
+  if (req.body.qr !== undefined) {
+    const owner = await require('./memberCard.controller').cardOwner(gymId, req.body.qr);
+    if (!owner) return res.status(400).json({ error: 'Invalid or replaced card', code: 'INVALID_CARD' });
+    where.id = owner.id;
+    where.cardVersion = owner.cardVersion;
+  } else if (accessCode) {
     const wait = codeTries.lockedFor(triesKey);
     if (wait) return res.status(429).json({ error: `Too many unknown codes. Try again in ${Math.ceil(wait / 60000)} minutes, or find the member by name.` });
     where.accessCode = accessCode;

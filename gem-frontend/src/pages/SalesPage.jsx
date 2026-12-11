@@ -508,7 +508,7 @@ export default function SalesPage() {
         discount: discountN,
         method: paymentMethod,
       });
-      setSales(prev => [mapSale(res.data), ...prev]);
+      setSales(prev => [mapSale(res.data), ...prev.filter(row => row.id !== res.data.id)]);
       if (histDay !== todayStr()) setHistDay(todayStr());
       // The server says what is left, so the shelf count is never guessed
       const left = Object.fromEntries((res.data.stock || []).map(s => [s.id, s.stock]));

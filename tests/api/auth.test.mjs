@@ -249,6 +249,9 @@ describe('confirming an email address', () => {
   it('is asked again of a new address, at that address', async () => {
     const own = await registerGym(api);
     const desk = await addStaff(api, own);
+    expect((await me(desk.token)).emailUnconfirmed).toBe(true);
+    const first = linkIn(await eventually(() => outbox().find(m => m.to === desk.email && m.html.includes('verify-email'))));
+    expect((await api.post('/api/auth/verify-email', { token: first })).status).toBe(200);
     expect((await me(desk.token)).emailUnconfirmed).toBe(false);
     const address = `moved.${uniqueCode('m')}@example.test`;
     expect((await api.patch(`/api/staff/${desk.id}`, { email: address }, { token: own.token })).status).toBe(200);
