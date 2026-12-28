@@ -140,7 +140,9 @@ it('checks in a member by card, confined to their gym and replaceable', async ()
   const replaced = await api.post(path, {}, { token: gym.token });
   expect(replaced.status).toBe(200);
   expect((await checkIn({ qr: body.qr })).status).toBe(400);
-  expect((await checkIn({ qr: replaced.body.qr })).body.member.id).toBe(m.id);
+  expect((await checkIn({ qr: replaced.body.qr })).body.code).toBe('PIN_REQUIRED');
+  expect((await checkIn({ qr: replaced.body.qr, accessCode: '12345' })).status).toBe(400);
+  expect((await checkIn({ qr: replaced.body.qr, accessCode: '88692' })).body.member.id).toBe(m.id);
 });
 
 it('Other staff can read personal profile sections without gym-wide calendar access', async () => {
@@ -160,4 +162,18 @@ it('a password change invalidates both active sessions immediately', async () =>
   expect((await api.post('/api/auth/change-password', { currentPassword: password, newPassword: 'Updated-test-123' }, { token })).status).toBe(200);
   for (const old of [token, second.body.token]) expect((await api.get('/api/auth/me', { token: old })).status).toBe(401);
   expect((await api.post('/api/auth/login', { gymCode, email, password: 'Updated-test-123' })).status).toBe(200);
+});
+
+it('sets an optional password only with a valid member PIN and matching email', async () => {
+  const email = 'profile@example.test';
+  const m = await addMember(api, gym.token, { accessCode: '88693', email });
+  const signIn = body => api.post('/api/members/card/sign-in', { gymCode: gym.gymCode, email, ...body });
+  const setup = { memberCode: m.memberCode, newPassword: 'Sample-password-11', pin: '88693' };
+  expect((await signIn({ ...setup, email: 'other@example.test' })).status).toBe(400);
+  expect((await signIn(setup)).status).toBe(200);
+  expect((await signIn(setup)).status).toBe(400);
+  const login = await signIn({ password: setup.newPassword });
+  expect(login.body.memberCode).toBe(m.memberCode);
+  expect(login.body.portal).toBeUndefined();
+  expect((await signIn({ password: 'incorrect' })).status).toBe(401);
 });

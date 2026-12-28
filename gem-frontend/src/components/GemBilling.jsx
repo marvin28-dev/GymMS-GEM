@@ -55,13 +55,13 @@ export default function GemBilling({ onlyDue = false }) {
         <div style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={label}>{t('billing.plan')}</div>
           <div style={{ fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.6 }}>
-            {t('billing.planLine', { price: money(b.rate) })}
+            {b.rate == null ? t('rateNeeded') + ' (' + b.currency + ')' : t('billing.planLine', { price: money(b.rate) })}
           </div>
           {b.onTrial ? (
             <div data-on-trial style={{ fontSize: 13, color: 'var(--accent-yellow)', fontWeight: 600 }}>{t('billing.trialUntil', { date: dayOf(b.trialEndsAt) })}</div>
           ) : (
             <div data-estimate style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'Manrope, sans-serif', fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>{money(b.estimate)}</span>
+              <span style={{ fontFamily: 'Manrope, sans-serif', fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>{b.rate == null ? '-' : money(b.estimate)}</span>
               <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{t(b.members === 1 ? 'billing.estimateLine1' : 'billing.estimateLine', { n: b.members })}</span>
             </div>
           )}
@@ -78,13 +78,13 @@ export default function GemBilling({ onlyDue = false }) {
           <div key={i.id} data-gem-bill={i.period} style={{ padding: '12px 18px', borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{monthOf(i.period, lang)}</span>
-              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'Manrope, sans-serif', fontVariantNumeric: 'tabular-nums' }}>{money(i.amount)}</span>
+              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'Manrope, sans-serif', fontVariantNumeric: 'tabular-nums' }}>{formatMoneyIn(i.amount, i.currency)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                {t('billing.billLine', { n: i.members, price: money(i.rate) })}
+                {t('billing.billLine', { n: i.members, price: formatMoneyIn(i.rate, i.currency) })}
                 {i.billableDays < i.daysInPeriod ? ` · ${t('billing.daysCharged', { n: i.billableDays, of: i.daysInPeriod })}` : ''}
-                {i.discount ? ` · ${t('billing.discount', { amount: money(i.discount) })}` : ''}
+                {i.discount ? ` · ${t('billing.discount', { amount: formatMoneyIn(i.discount, i.currency) })}` : ''}
               </span>
               {pill(i)}
             </div>

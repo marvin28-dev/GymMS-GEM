@@ -126,6 +126,12 @@ export default function ActivityLog() {
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshed, setRefreshed] = useState(false);
+  useEffect(() => {
+    if (!refreshed) return;
+    const timer = setTimeout(() => setRefreshed(false), 2200);
+    return () => clearTimeout(timer);
+  }, [refreshed]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [retentionDays, setRetentionDays] = useState(30);
@@ -144,7 +150,7 @@ export default function ActivityLog() {
 
   // A slow answer to an older filter must not overwrite a newer one
   const requestId = useRef(0);
-  const load = useCallback(async ({ append = false, after = null } = {}) => {
+  const load = useCallback(async ({ append = false, after = null, manual = false } = {}) => {
     const mine = ++requestId.current;
     if (append) setLoadingMore(true); else setLoading(true);
     setError('');
@@ -160,6 +166,7 @@ export default function ActivityLog() {
       if (mine !== requestId.current) return;
       setItems(prev => (append ? [...prev, ...res.data.items] : res.data.items));
       setCursor(res.data.nextCursor);
+      setRefreshed(manual);
       if (res.data.retentionDays) setRetentionDays(res.data.retentionDays);
     } catch (err) {
       if (mine !== requestId.current) return;
@@ -218,10 +225,10 @@ export default function ActivityLog() {
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'DM Sans' }}>{t('logs.title')}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3, lineHeight: 1.5, fontFamily: 'DM Sans', maxWidth: 560 }}>{t('logs.subtitle')}</div>
         </div>
-        <button type="button" onClick={() => load()} disabled={loading} aria-label={t('logs.refresh')} title={t('logs.refresh')}
+        <button type="button" onClick={() => { setRefreshed(false); load({ manual: true }); }} disabled={loading} aria-label={t('logs.refresh')} title={t('logs.refresh')}
           style={{ ...control, display: 'flex', alignItems: 'center', gap: 6, padding: isMobile ? 8 : '7px 12px', cursor: loading ? 'default' : 'pointer', color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
           <RotateCw size={13} />
-          {!isMobile && t('logs.refresh')}
+          <span role="status">{loading ? t('logs.loading') : refreshed ? t('refreshed') : !isMobile && t('logs.refresh')}</span>
         </button>
       </div>
 

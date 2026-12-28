@@ -691,7 +691,6 @@ export default function GymLoginPage() {
           </p>
 
           {/* Contact */}
-          <button type="button" onClick={() => nav('/' + gymCode + '/member')} style={{ color: gym.color, background: 'none', border: 0, cursor: 'pointer', fontWeight: 600, marginTop: 14 }}>{t('card.login')}</button>
           <SupportLinks label={t('auth.loginSupport')} style={{ marginTop: 28, paddingTop: 20, borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }} />
         </div>
       </div>

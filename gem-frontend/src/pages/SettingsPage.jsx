@@ -4,7 +4,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getMyGym, updateMyGym } from '../services/gym.service';
 import { uploadPhoto } from '../services/upload.service';
-import { legacyList, refreshGymSettings } from '../hooks/useGymSettings';
+import { refreshGymSettings } from '../hooks/useGymSettings';
 import { getAuth, updateSessionGym, updateSessionUser } from '../utils/auth';
 import { update as updateStaff } from '../services/staff.service';
 import { COUNTRIES, countryByName } from '../utils/countries';
@@ -21,7 +21,7 @@ import LoadFailed from '../components/ui/LoadFailed';
 import { SkeletonLine } from '../components/Skeleton';
 import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import { capFirst, getDateLocale } from '../utils/date';
-import { DEFAULT_ACCESS_TYPES, ACCESS_TYPES_KEY, ownAccessTypes, isFullAccess } from '../utils/accessTypes';
+import { DEFAULT_ACCESS_TYPES, ownAccessTypes, isFullAccess } from '../utils/accessTypes';
 import { store, unstore } from '../utils/storage';
 
 const cardStyle = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, boxShadow: 'var(--shadow-card)' };
@@ -43,7 +43,7 @@ const DEFAULT_PAYMENT_SETTINGS = {
 };
 // The task reminder job reads taskOverdue; staff creation reads welcomeEmail.
 // The expiry, low-stock and end-of-day switches had nothing behind them.
-const DEFAULT_NOTIF_PREFS = { taskOverdue: true, welcomeEmail: true };
+const DEFAULT_NOTIF_PREFS = { taskOverdue: true, welcomeEmail: true, payment: true, signup: true, task: true, payroll: true };
 
 const SECTIONS = [
   { id: 'gym-identity' },
@@ -461,7 +461,7 @@ export default function SettingsPage() {
   // can be saved until it has (each Save compares against what was loaded)
   const [gymLoadFailed, setGymLoadFailed] = useState(false);
   // Kept on the gym, so every account and computer reads one list (F-127)
-  const [accessTypes, setAccessTypes] = useState(() => legacyList(ACCESS_TYPES_KEY) || DEFAULT_ACCESS_TYPES);
+  const [accessTypes, setAccessTypes] = useState(DEFAULT_ACCESS_TYPES);
   const [gymLoadTick, setGymLoadTick] = useState(0);
   useEffect(() => {
     // Only the latest load fills the form: an earlier answer arriving late
@@ -472,7 +472,7 @@ export default function SettingsPage() {
         const g = res.data;
         if (!g || !alive) return;
         setGymLoadFailed(false);
-        if (Array.isArray(g.settings?.accessTypes)) setAccessTypes(g.settings.accessTypes);
+        setAccessTypes(ownAccessTypes(g.settings?.accessTypes));
         setGymCode(g.code || '');
         // The gym record is the source of truth for the whole profile
         setLogoPreview(g.logo || null);
@@ -941,7 +941,7 @@ export default function SettingsPage() {
               <div style={{ marginTop: 16, padding: '12px 16px', borderRadius: 10, background: 'var(--bg-elevated)', display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-gold)', flexShrink: 0 }} />
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {t('settings.currentlyUsing', { name: THEMES.find(th => th.id === currentTheme)?.name })}
+                  {t('settings.currentlyUsing', { name: t((THEMES.find(th => th.id === currentTheme) || THEMES[0]).nameKey) })}
                 </span>
               </div>
             </div>
@@ -1155,6 +1155,7 @@ export default function SettingsPage() {
           </div>
           <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 0 }}>
             {[
+              ...['signup','payment','task','payroll'].map(key => ({ key, label: t('notices.' + key), desc: t('notices.desc') })),
               { key: 'taskOverdue', label: t('settings.notifTaskLabel'), desc: t('settings.notifTaskDesc') },
               { key: 'welcomeEmail', label: t('settings.notifWelcomeLabel'), desc: t('settings.notifWelcomeDesc') },
             ].map((p, i, all) => (

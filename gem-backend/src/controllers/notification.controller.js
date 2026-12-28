@@ -9,8 +9,10 @@ const asSeenBy = (userId) => ({ reads, ...n }) => ({ ...n, isRead: n.staffId ===
 const myRead = (userId) => ({ reads: { where: { staffId: userId }, select: { id: true } } });
 
 async function getAll(req, res) {
+  const gym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { settings: true } });
+  const hidden = ['payment','signup','task','payroll'].filter(type => gym?.settings?.notifications?.[type] === false);
   const notifications = await prisma.notification.findMany({
-    where: visibilityWhere(req.user),
+    where: { AND: [visibilityWhere(req.user), { type: { notIn: hidden } }] },
     orderBy: { createdAt: 'desc' },
     take: 50,
     include: myRead(req.user.id),

@@ -137,7 +137,7 @@ test('a dialog takes focus, keeps Tab inside, closes with Escape and gives focus
 
 test('Escape closes only the dialog on top', async ({ page }) => {
   const owner = await registerGym();
-  await call('POST', '/packages', { token: owner.token, body: { name: 'Stack Plan', price: 9000, dayPassPrice: 900, duration: '1 Months', durationDays: 30, status: 'active' } });
+  await call('POST', '/packages', { token: owner.token, body: { name: 'Stack Plan', access: 'Full Access', price: 9000, dayPassPrice: 900, duration: '1 Months', durationDays: 30, status: 'active' } });
   await signIn(page, owner);
   await page.goto('/packages');
   const row = page.getByRole('row').filter({ hasText: 'Stack Plan' });

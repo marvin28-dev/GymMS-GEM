@@ -30,7 +30,15 @@ async function list(req, res) {
   const invoices = (await prisma.gymInvoice.findMany({ where: { period }, include: GYM }))
     .map(i => shown(i, now))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.amount - a.amount);
-  const sum = (f) => invoices.filter(f).reduce((s, i) => s + (i.state === 'paid' ? (i.paidAmount ?? i.amount) : i.amount), 0);
+  const byCurrency = {};
+  for (const i of invoices) {
+    const totals = byCurrency[i.currency] ??= { billed: 0, paid: 0, outstanding: 0, overdue: 0 };
+    if (i.state === 'paid') totals.paid += i.paidAmount ?? i.amount;
+    if (['sent','overdue'].includes(i.state)) totals.outstanding += i.amount;
+    if (i.state === 'overdue') totals.overdue += i.amount;
+    totals.billed = totals.paid + totals.outstanding;
+  }
+  const { currency } = await platformSettings();
   const state = STATES.includes(req.query.state) ? req.query.state : 'all';
   const q = String(req.query.q || '').trim().toLowerCase();
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
@@ -42,11 +50,9 @@ async function list(req, res) {
     invoices: matching.slice(0, limit),
     total: matching.length,
     counts: Object.fromEntries(STATES.map(s => [s, s === 'all' ? invoices.length : invoices.filter(i => i.state === s).length])),
+    currency, byCurrency,
     totals: {
-      billed: sum(i => ['sent', 'overdue', 'paid'].includes(i.state)),
-      paid: sum(i => i.state === 'paid'),
-      outstanding: sum(i => ['sent', 'overdue'].includes(i.state)),
-      overdue: sum(i => i.state === 'overdue'),
+      ...(byCurrency[currency] || { billed: 0, paid: 0, outstanding: 0, overdue: 0 }),
       drafts: invoices.filter(i => i.state === 'draft').length,
     },
   });
@@ -56,7 +62,7 @@ async function list(req, res) {
 async function prepare(req, res) {
   const result = await prepareInvoices(String(req.body?.period || ''));
   if (result.error) return res.status(400).json({ error: result.error, field: 'period' });
-  res.status(201).json({ created: result.created.length });
+  res.status(201).json({ created: result.created.length, missingRates: result.missingRates });
 }
 
 // ── PATCH /api/admin/invoices/:id { members?, rate?, discount?, note? } ──────
@@ -141,7 +147,10 @@ async function markPaid(req, res) {
   if (b.paidOn) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.paidOn));
     paidAt = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : new Date(NaN);
-    if (Number.isNaN(paidAt.getTime()) || paidAt > new Date()) return res.status(400).json({ error: 'Choose the day it was paid (not a day still to come).', field: 'paidOn' });
+    const now = new Date();
+    // Current-day payments must also work before noon.
+    if (m && paidAt.getMonth() === Number(m[2]) - 1 && paidAt.getDate() === Number(m[3]) && paidAt.toDateString() === now.toDateString()) paidAt = now;
+    if (!m || paidAt.getMonth() !== Number(m[2]) - 1 || paidAt.getDate() !== Number(m[3]) || paidAt > now) return res.status(400).json({ error: 'Choose the day it was paid (not a day still to come).', field: 'paidOn' });
   }
   const reference = String(b.reference ?? '').trim().slice(0, 120) || null;
   const { count } = await prisma.gymInvoice.updateMany({ where: { id: inv.id, status: 'sent' }, data: { status: 'paid', paidAt, paidAmount, paidMethod: method, paidReference: reference } });

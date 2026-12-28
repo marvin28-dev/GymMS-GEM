@@ -1,5 +1,10 @@
 const translations = {
   en: {
+    notices: { signup: 'New members', payment: 'Payments received', task: 'Tasks', payroll: 'Payroll', desc: 'Show in the gym notification list' },
+    bin: { title: 'Recycle bin', hint: 'Disable access and cancel membership before recycling. Restored accounts remain disabled.', search: 'Find a member to manage access', disable: 'Disable access', enable: 'Enable access', recycle: 'Move to bin', restore: 'Restore' }, rateNeeded: 'Local rate required',
+    portal: { password: 'Password', register: 'Set up email login', schedule: 'Schedule', payments: 'Payments', progress: 'Progress' },
+    packageChange: 'Changes apply to new purchases. Existing members keep their current package terms.', packageFields: 'Choose access and enter a valid duration and session limit.',
+    minimumAge: 'Members must be at least five years old.', photoPin: 'Optional. A member without a photo must give their check-in code at the desk.', refreshed: 'Log refreshed',
     card: {
       login: 'Member sign-in', title: 'Membership card', id: 'Member ID', pin: 'Check-in PIN',
       print: 'Print card', replace: 'Replace QR code', confirm: 'Invalidate the current QR code and all printed copies?',
@@ -2583,6 +2588,11 @@ const translations = {
   },
 
   fr: {
+    notices: { signup: 'Nouveaux membres', payment: 'Paiements reçus', task: 'Tâches', payroll: 'Paie', desc: 'Afficher dans les notifications de la salle' },
+    bin: { title: 'Corbeille', hint: 'Désactivez le compte et annulez l’abonnement avant le transfert. Les comptes restaurés restent désactivés.', search: 'Rechercher un membre', disable: 'Désactiver', enable: 'Activer', recycle: 'Mettre dans la corbeille', restore: 'Restaurer' }, rateNeeded: 'Tarif local requis',
+    portal: { password: 'Mot de passe', register: 'Configurer la connexion par email', schedule: 'Planning', payments: 'Paiements', progress: 'Progrès' },
+    packageChange: 'Les modifications concernent les nouveaux achats. Les membres actuels conservent les conditions de leur forfait.', packageFields: 'Choisissez un accès, une durée et un nombre de séances valides.',
+    minimumAge: 'Les membres doivent avoir au moins cinq ans.', photoPin: 'Facultatif. Sans photo, le membre doit donner son code à l\'accueil.', refreshed: 'Journal actualisé',
     card: {
       login: 'Connexion membre', title: 'Carte de membre', id: 'Identifiant membre', pin: "Code d’entrée",
       print: 'Imprimer la carte', replace: 'Remplacer le code QR', confirm: 'Invalider le code QR actuel et toutes ses copies imprimées ?',

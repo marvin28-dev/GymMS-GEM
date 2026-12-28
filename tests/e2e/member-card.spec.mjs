@@ -9,10 +9,11 @@ test('a member signs in and the desk reads the displayed QR through a simulated 
     startDate: '2025-01-01', endDate: '2035-01-01', accessCode: '62431',
   } });
   await page.goto('/' + owner.gymCode + '/login');
-  await page.getByRole('button', { name: 'Member sign-in' }).click();
+  await expect(page.getByRole('button', { name: 'Member sign-in' })).toHaveCount(0);
+  await page.goto('/' + owner.gymCode + '/member');
   await page.locator('[name=memberCode]').fill(member.memberCode);
   await page.locator('[name=pin]').fill('62431');
-  await page.locator('form button').click();
+  await page.locator('form button:not([type=button])').click();
   await expect(page.getByRole('button', { name: 'Imprimer la carte' })).toBeVisible();
   const src = await page.getByRole('img', { name: 'QR' }).getAttribute('src');
   await page.getByRole('button', { name: 'Se d\u00e9connecter' }).click();
@@ -34,6 +35,8 @@ test('a member signs in and the desk reads the displayed QR through a simulated 
     };
   }, src);
   await page.getByRole('button', { name: 'Scan QR code' }).click();
+  await page.locator('input[name=pin]').fill('62431');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Awa Card' })).toBeVisible();
 });
 
@@ -87,4 +90,33 @@ test('a password change signs out another open device', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Edit Profile' }).first()).toBeVisible();
   await call('POST', '/auth/change-password', { token: owner.token, body: { currentPassword: owner.password, newPassword: 'Test-replaced-13' } });
   await expect(page).toHaveURL(/login$/, { timeout: 20000 });
+});
+
+test('phone member portal shows the card first and supports optional email sign-in', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const owner = await registerGym();
+  const email = 'phone@example.test';
+  const member = await call('POST', '/members', { token: owner.token, body: {
+    firstName: 'Ana', lastName: 'Gym', city: 'Douala', region: 'Littoral', language: 'en',
+    accessCode: '61232', email, startDate: '2025-01-01', endDate: '2035-01-01',
+  } });
+  await page.goto('/' + owner.gymCode + '/member');
+  await page.locator('[name=memberCode]').fill(member.memberCode);
+  await page.locator('[name=pin]').fill('61232');
+  await page.locator('form button:not([type=button])').click();
+  await expect(page.getByRole('img', { name: 'QR' })).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'Set up email login' }).click();
+  await page.locator('[name=email]').fill(email);
+  await page.locator('[name=pin]').fill('61232');
+  await page.locator('[name=newPassword]').fill('Sample-test-2026');
+  await page.getByRole('button', { name: 'Set up email login' }).click();
+  await expect(page.locator('[name=newPassword]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Email' }).click();
+  await page.locator('[name=email]').fill(email);
+  await page.locator('[name=password]').fill('Sample-test-2026');
+  await page.locator('form button:not([type=button])').click();
+  await expect(page.getByRole('img', { name: 'QR' })).toBeVisible();
+  await expect(page.locator('summary')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

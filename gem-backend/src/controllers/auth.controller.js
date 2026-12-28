@@ -239,6 +239,8 @@ async function login(req, res) {
     return res.status(403).json(DEACTIVATED);
   }
 
+  const login = await prisma.staff.updateMany({ where: { id: staff.id, recycledAt: null, isActive: true }, data: { lastLoginAt: new Date() } });
+  if (!login.count) return res.status(403).json({ error: 'Inactive account' });
   loginMissesByAccount.clear(accountKey);
   logActivity(null, { gymId: gym.id, actor: asActor(staff), category: 'security', action: 'auth.login', summary: 'Signed in' });
   res.json(openSession(await adoptLanguage(staff, req.body.language), gym));
@@ -384,6 +386,7 @@ async function setFirstPassword(req, res) {
     },
   }), 'Account set up notification');
 
+  await prisma.staff.update({ where: { id: updated.id }, data: { lastLoginAt: new Date() } });
   res.json(openSession(updated, gym));
 }
 

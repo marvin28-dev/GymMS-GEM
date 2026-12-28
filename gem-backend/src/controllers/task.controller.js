@@ -228,6 +228,7 @@ async function create(req, res) {
       }
     }
 
+    if (notes) logTaskNote(req, task);
     res.status(201).json(mapTask(task));
   } catch (err) {
     console.error('Task create error:', err);
@@ -350,6 +351,7 @@ async function update(req, res) {
     }).catch(logFailure('Task settled notification'));
   }
 
+  if (notes) logTaskNote(req, task);
   res.json(mapTask(task));
 }
 
@@ -367,3 +369,9 @@ async function remove(req, res) {
 }
 
 module.exports = { getAll, create, update, remove };
+
+function logTaskNote(req, task) {
+  require('../utils/activityLog').logActivity(req, {
+    category: 'staff', action: 'task.note', summary: 'Note on ' + task.title, target: { type: 'task', id: task.id },
+  });
+}

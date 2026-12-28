@@ -8,9 +8,8 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import FAB from '../components/FAB';
 import { useLanguage } from '../contexts/LanguageContext';
 import Modal from '../components/ui/Modal';
-import { ACCESS_TYPES_KEY, DEFAULT_ACCESS_TYPES, FULL_ACCESS, isFullAccess, ownAccessTypes, accessOptions, accessText } from '../utils/accessTypes';
-import { useGymSettings, legacyList } from '../hooks/useGymSettings';
-import ConfirmModal from '../components/ui/ConfirmModal';
+import { DEFAULT_ACCESS_TYPES, FULL_ACCESS, isFullAccess, ownAccessTypes, accessOptions, accessText } from '../utils/accessTypes';
+import { useGymSettings } from '../hooks/useGymSettings';
 import ManagerAuthModal from '../components/ui/ManagerAuthModal';
 import StatusBadge from '../components/ui/StatusBadge';
 import RowMenu from '../components/ui/RowMenu';
@@ -30,7 +29,8 @@ const secondaryBtn = { background: 'var(--bg-card)', border: '1px solid var(--bo
 const inputStyle = { width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '9px 14px', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none' };
 
 const emptyForm = { name: '', code: '', description: '', price: '', dayPassPrice: '', durationType: 'Months', durationValue: '', sessionLimit: 'Unlimited', accessType: [], status: 'active', notes: '' };
-const emptyVisitorForm = { accessType: [], label: '', sessions: '', pricePerSession: '', durationDays: '', status: 'active' };
+const daysMap = { Days: 1, Weeks: 7, Months: 30, Year: 365 };
+const emptyVisitorForm = { durationType: 'Days', accessType: [], label: '', sessions: '', pricePerSession: '', durationDays: '', status: 'active' };
 
 export default function PackagesPage() {
   const { t } = useLanguage();
@@ -40,7 +40,7 @@ export default function PackagesPage() {
   const canPrice = getRole() === 'general_manager';
   // The gym's list, set in Settings
   const gymSettings = useGymSettings();
-  const accessTypeOptions = gymSettings.accessTypes || legacyList(ACCESS_TYPES_KEY) || DEFAULT_ACCESS_TYPES;
+  const accessTypeOptions = gymSettings.accessTypes || DEFAULT_ACCESS_TYPES;
 
   // Cache the last packages this account saw, scoped per gym so accounts never
   // share. A page that has been open before shows those at once and refreshes
@@ -58,13 +58,12 @@ export default function PackagesPage() {
   const [editingPkg, setEditingPkg] = useState(null);
   const [showEditAuth, setShowEditAuth] = useState(false);
   const [pendingSave, setPendingSave] = useState(null);
-  const [deletePkg, setDeletePkg] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const accessFields = (form, setForm) => {
     const hasFullAccess = form.accessType.some(isFullAccess);
     return (
             <div>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.access')}</label>
+              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.access')} *</label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '10px 12px' }}>
                 {accessOptions(accessTypeOptions, form.accessType).map(opt => {
                   const full = isFullAccess(opt);
@@ -102,7 +101,8 @@ export default function PackagesPage() {
   const [deleteError, setDeleteError] = useState('');
   const deleteRefusal = (err) => (err?.response?.data?.members ? t('packages.inUse', { count: err.response.data.members }) : err?.response?.data?.error || t('memberProfile.actionFailed'));
   const [profilePkg, setProfilePkg] = useState(null);
-  const [showDeleteAuth, setShowDeleteAuth] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [verifyVisitor, setVerifyVisitor] = useState(false);
 
   const liveTick = useLiveTick();
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function PackagesPage() {
     .filter(p => p.isVisitor)
     .map(p => ({
       id: p.id,
-      label: p.name, access: p.access,
+      label: p.name, access: p.access, duration: p.duration || (p.durationDays ? p.durationDays + " Days" : ""),
       sessions: Number(p.sessions) || 1,
       pricePerSession: Number(p.sessions) > 0 ? Math.ceil(p.price / Number(p.sessions)) : p.price,
       totalPrice: p.price,
@@ -142,19 +142,19 @@ export default function PackagesPage() {
 
   const [showVModal, setShowVModal] = useState(false);
   const [editingVPkg, setEditingVPkg] = useState(null);
-  const [deleteVPkg, setDeleteVPkg] = useState(null);
   const [vForm, setVForm] = useState(emptyVisitorForm);
   const [vErrors, setVErrors] = useState({});
 
   const openAddV = () => { setVForm(emptyVisitorForm); setEditingVPkg(null); setVErrors({}); setShowVModal(true); };
   const openEditV = (pkg) => {
     const rawPkg = packages.find(p => p.id === pkg.id);
-    setVForm({ accessType: (rawPkg?.access || '').split(',').map(a => a.trim()).filter(Boolean), label: pkg.label, sessions: String(pkg.sessions), pricePerSession: String(pkg.pricePerSession), durationDays: rawPkg?.durationDays ? String(rawPkg.durationDays) : '', status: pkg.status });
+    setVForm({ durationType: rawPkg?.duration?.split(' ')[1] || 'Days', accessType: (rawPkg?.access || '').split(',').map(a => a.trim()).filter(Boolean), label: pkg.label, sessions: String(pkg.sessions), pricePerSession: String(pkg.pricePerSession), durationDays: rawPkg?.duration?.split(' ')[0] || (rawPkg?.durationDays ? String(rawPkg.durationDays) : ''), status: pkg.status });
     setEditingVPkg(pkg); setVErrors({}); setShowVModal(true);
   };
   const validateV = () => {
     const e = {};
-    if ((!editingVPkg || editingVPkg.access) && !vForm.accessType.length) e.access = t('common.required');
+    if (!vForm.accessType.length) e.access = t('common.required');
+    if (!daysMap[vForm.durationType] || !positive(vForm.sessions) || !positive(vForm.durationDays)) e._form = t('packageFields');
     if (!vForm.label.trim()) e.label = t('common.required');
     if (!vForm.sessions || Number(vForm.sessions) < 1) e.sessions = t('common.required');
     if (!vForm.pricePerSession || Number(vForm.pricePerSession) < 1) e.pricePerSession = t('common.required');
@@ -163,7 +163,7 @@ export default function PackagesPage() {
     if (duplicate) e.label = t('packages.duplicateName');
     return e;
   };
-  const handleSaveV = async () => {
+  const handleSaveV = async (verified = false) => {
     const e = validateV();
     if (Object.keys(e).length) { setVErrors(e); return; }
     const sessions = Number(vForm.sessions);
@@ -175,8 +175,10 @@ export default function PackagesPage() {
       isVisitor: true,
       access: vForm.accessType.some(isFullAccess) ? FULL_ACCESS : vForm.accessType.join(', ') || undefined,
       status: vForm.status,
-      durationDays: vForm.durationDays ? Number(vForm.durationDays) : undefined,
+      duration: vForm.durationDays + ' ' + vForm.durationType,
+      durationDays: Number(vForm.durationDays) * daysMap[vForm.durationType],
     };
+    if (editingVPkg && !verified) { setVerifyVisitor(true); return; }
     try {
       if (editingVPkg) {
         const res = await updatePackage(editingVPkg.id, payload);
@@ -203,8 +205,10 @@ export default function PackagesPage() {
     setShowModal(true);
   };
 
+  const positive = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
   const validate = () => {
     const e = {};
+    if (!form.accessType.length || !positive(form.durationValue) || !form.durationType || (form.sessionLimit !== 'Unlimited' && !positive(form.sessionLimit))) e.terms = t('packageFields');
     if (!form.name) e.name = t('common.required');
     if (!form.price) e.price = t('common.required');
     if (!form.dayPassPrice) e.dayPassPrice = t('common.required');
@@ -236,7 +240,7 @@ export default function PackagesPage() {
   const handleSave = async (another = false) => {
     const e = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
-    const daysMap = { Days: 1, Weeks: 7, Months: 30, Year: 365 };
+
     const durationDays = form.durationValue
       ? Number(form.durationValue) * (daysMap[form.durationType] || 30)
       : undefined;
@@ -261,16 +265,18 @@ export default function PackagesPage() {
   };
 
   const th = { padding: '10px 20px', textAlign: 'left', fontSize: 10, textTransform: 'uppercase', letterSpacing: '1.5px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' };
-  const td = { padding: '14px 20px' };
+  const td = { padding: '14px 20px', overflowWrap: 'anywhere' };
 
   // ── Mobile layout ────────────────────────────────────────────────────────────
   // Drawn by both layouts: on a phone their buttons used to do nothing,
   // because only the desktop drew them (F-109). The phone had its own add
   // sheet whose "Duration (Days)" was saved as months (F-110).
+  const editPackage = pkg => pkg.isVisitor ? openEditV(vPkgs.find(v => v.id === pkg.id)) : openEdit(pkg);
   const sharedDialogs = (
     <>
       <Modal open={showModal} onClose={() => setShowModal(false)} title={editingPkg ? t('packages.editPackage') : t('packages.addPackage')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {editingPkg && <div role="note" style={{ color: 'var(--accent-gold)', fontSize: 13 }}>{t('packageChange')}</div>}
           <div className="gem-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
               <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.packageName')} *</label>
@@ -300,24 +306,24 @@ export default function PackagesPage() {
           </div>
           <div className="gem-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationType')}</label>
+              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationType')} *</label>
               <select style={inputStyle} value={form.durationType} onChange={e => setForm(f => ({ ...f, durationType: e.target.value }))}>
                 {[['Days', t('packages.durationDayOpt')],['Weeks', t('packages.durationWeekOpt')],['Months', t('packages.durationMonthOpt')],['Year', t('packages.durationYearOpt')]].map(([val,label]) => <option key={val} value={val}>{label}</option>)}
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationValue')}</label>
-              <input type="number" min="0" style={inputStyle} value={form.durationValue} onChange={e => setForm(f => ({ ...f, durationValue: e.target.value }))} placeholder={t('common.eg', { x: 12 })} />
+              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationValue')} *</label>
+              <input type="number" min="1" required style={inputStyle} value={form.durationValue} onChange={e => setForm(f => ({ ...f, durationValue: e.target.value }))} placeholder={t('common.eg', { x: 12 })} />
             </div>
           </div>
           <div className="gem-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.sessionLimit')}</label>
+              <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.sessionLimit')} *</label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {form.sessionLimit === 'Unlimited' ? (
                   <div style={{ ...inputStyle, color: 'var(--text-muted)', fontStyle: 'italic', cursor: 'default', userSelect: 'none' }}>{t('packages.unlimited')}</div>
                 ) : (
-                  <input type="number" min="1" style={inputStyle} value={form.sessionLimit} onChange={e => setForm(f => ({ ...f, sessionLimit: e.target.value }))} placeholder={t('common.eg', { x: 20 })} />
+                  <input type="number" min="1" style={inputStyle} required value={form.sessionLimit} onChange={e => setForm(f => ({ ...f, sessionLimit: e.target.value }))} placeholder={t('common.eg', { x: 20 })} />
                 )}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', width: 'fit-content' }}>
                   <input
@@ -331,6 +337,7 @@ export default function PackagesPage() {
               </div>
             </div>
             {accessFields(form, setForm)}
+            {errors.terms && <div role="alert" data-field-error style={{color:'var(--accent-red)',fontSize:12}}>{errors.terms}</div>}
           </div>
           <div>
             <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('common.status')}</label>
@@ -353,7 +360,7 @@ export default function PackagesPage() {
         const subscriberCount = membersList.filter(m => m.packageId === profilePkg.id && isActiveMember(m)).length;
         return (
           <Modal open={!!profilePkg} onClose={() => setProfilePkg(null)} title={t('packages.packageProfile')} maxWidth={500}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ overflowWrap: 'anywhere', display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ fontFamily: 'Manrope, sans-serif', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>{profilePkg.name}</div>
@@ -365,7 +372,7 @@ export default function PackagesPage() {
                 {[
                   { label: t('packages.price'), value: formatMoney(profilePkg.price) },
                   ...(!profilePkg.isVisitor ? [{ label: t('packages.dayPassPrice'), value: profilePkg.dayPassPrice != null ? formatMoney(profilePkg.dayPassPrice) : '-' }] : []),
-                  { label: t('packages.duration'), value: durationText(profilePkg.duration, t) },
+                  { label: t('packages.duration'), value: durationText(profilePkg.duration || (profilePkg.durationDays ? profilePkg.durationDays + ' Days' : ''), t) },
                   { label: t('packages.sessions'), value: sessionsText(profilePkg.sessions, t) },
                   { label: t('packages.accessLevel'), value: accessText(profilePkg.access, t) },
                 ].map(r => (
@@ -381,10 +388,12 @@ export default function PackagesPage() {
                   <strong style={{ color: 'var(--text-primary)' }}>{subscriberCount}</strong> {t('packages.activeOnPackage')}
                 </span>
               </div>
+              {deleteError && <div role="alert" style={{ color: 'var(--accent-red)' }}>{deleteError}</div>}
               {canPrice && (
-                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+                  <button style={secondaryBtn} onClick={() => { setProfilePkg(null); editPackage(profilePkg); }}>{t('common.edit')}</button>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{t('packages.deletingRequiresManager')}</div>
-                  <button onClick={() => setShowDeleteAuth(true)} style={{ background: 'var(--accent-red-dim)', color: 'var(--accent-red)', border: '1px solid var(--accent-red)', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button onClick={() => { setDeleteError(null); setDeleteTarget(profilePkg); }} style={{ background: 'var(--accent-red-dim)', color: 'var(--accent-red)', border: '1px solid var(--accent-red)', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Trash2 size={13} /> {t('packages.deletePackage')}
                   </button>
                 </div>
@@ -404,36 +413,28 @@ export default function PackagesPage() {
         }}
       />
 
+      <ManagerAuthModal open={verifyVisitor} onClose={() => setVerifyVisitor(false)} action={t('packages.authEdit', { name: editingVPkg?.label || '' })} onConfirm={() => { setVerifyVisitor(false); handleSaveV(true); }} />
       <ManagerAuthModal
-        open={showDeleteAuth}
-        onClose={() => setShowDeleteAuth(false)}
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
         danger
-        action={t('packages.authDelete', { name: profilePkg?.name || '' })}
+        action={t('packages.authDelete', { name: deleteTarget?.name || '' })}
         onConfirm={async () => {
           setDeleteError('');
           try {
-            await removePackage(profilePkg.id);
-            setPackages(prev => prev.filter(p => p.id !== profilePkg.id));
+            await removePackage(deleteTarget.id);
+            setPackages(prev => prev.filter(p => p.id !== deleteTarget.id));
             setProfilePkg(null);
-            setShowDeleteAuth(false);
-          } catch (err) { setShowDeleteAuth(false); setDeleteError(deleteRefusal(err)); }
+            setDeleteTarget(null);
+          } catch (err) { setDeleteTarget(null); setDeleteError(deleteRefusal(err)); }
         }}
       />
 
-      <ConfirmModal open={!!deletePkg} onClose={() => setDeletePkg(null)}
-        onConfirm={async () => {
-          setDeleteError('');
-          try {
-            await removePackage(deletePkg.id);
-            setPackages(prev => prev.filter(p => p.id !== deletePkg.id));
-            setDeletePkg(null);
-          } catch (err) { setDeletePkg(null); setDeleteError(deleteRefusal(err)); }
-        }}
-        title={t('packages.deletePackage')} message={deletePkg ? t('packages.deletePackageConfirm', { name: deletePkg.name }) : ''} confirmLabel={t('common.delete')} />
 
       {/* ── Add / Edit Visitor Session Bundle Modal ── */}
       <Modal open={showVModal} onClose={() => setShowVModal(false)} title={editingVPkg ? t('packages.editBundle') : t('packages.addSessionBundle')} maxWidth={460}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {editingVPkg && <div role="note" style={{ color: 'var(--accent-gold)', fontSize: 13 }}>{t('packageChange')}</div>}
           <div>
             <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.bundleLabel')} *</label>
             <input style={{ ...inputStyle, borderColor: vErrors.label ? 'var(--accent-red)' : 'var(--border-subtle)' }}
@@ -458,9 +459,13 @@ export default function PackagesPage() {
             </div>
           </div>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationDays')} <span style={{ color: 'var(--text-muted)' }}>({t('packages.durationDaysHint')})</span></label>
+            <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>{t('packages.durationType')} *</label>
+            <select required style={inputStyle} value={vForm.durationType} onChange={e => setVForm(f => ({ ...f, durationType: e.target.value }))}>
+              {[['Days','Day'],['Weeks','Week'],['Months','Month'],['Year','Year']].map(([val,key]) => <option key={val} value={val}>{t('packages.duration' + key + 'Opt')}</option>)}
+            </select>
+            <label style={{ fontSize: 12 }}>{t('packages.durationValue')} *</label>
             <input type="number" min="1" style={inputStyle}
-              value={vForm.durationDays} onChange={e => setVForm(f => ({ ...f, durationDays: e.target.value }))}
+              required value={vForm.durationDays} onChange={e => setVForm(f => ({ ...f, durationDays: e.target.value }))}
               placeholder={t('common.eg', { x: 30 })} autoComplete="off" />
           </div>
           {/* Live total preview */}
@@ -484,25 +489,11 @@ export default function PackagesPage() {
           {vErrors._form && <div role="alert" style={{ fontSize: 12.5, color: 'var(--accent-red)', background: 'var(--accent-red-dim)', border: '1px solid rgba(248,113,113,0.35)', borderRadius: 8, padding: '9px 12px', fontFamily: 'DM Sans' }}>{vErrors._form}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', paddingTop: 8 }}>
             <button style={secondaryBtn} onClick={() => setShowVModal(false)}>{t('common.cancel')}</button>
-            <button style={primaryBtn} onClick={handleSaveV}>{t('common.save')}</button>
+            <button style={primaryBtn} onClick={() => handleSaveV()}>{t('common.save')}</button>
           </div>
         </div>
       </Modal>
 
-      <ManagerAuthModal
-        open={!!deleteVPkg}
-        onClose={() => setDeleteVPkg(null)}
-        danger
-        action={t('packages.authDeleteBundle', { name: deleteVPkg?.label || '' })}
-        onConfirm={async () => {
-          setDeleteError('');
-          try {
-            await removePackage(deleteVPkg.id);
-            setPackages(prev => prev.filter(p => p.id !== deleteVPkg.id));
-            setDeleteVPkg(null);
-          } catch (err) { setDeleteVPkg(null); setDeleteError(deleteRefusal(err)); }
-        }}
-      />
     </>
   );
 
@@ -540,11 +531,11 @@ export default function PackagesPage() {
               <div key={pkg.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: '14px 16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'Manrope', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'Manrope', overflowWrap: 'anywhere' }}>
                       {pkg.name}
                     </div>
                     {pkg.description && (
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'DM Sans', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'DM Sans', marginTop: 2, overflowWrap: 'anywhere' }}>
                         {pkg.description}
                       </div>
                     )}
@@ -552,17 +543,20 @@ export default function PackagesPage() {
                   <div style={{ flexShrink: 0, marginLeft: 8 }}>
                     <RowMenu title={t('common.actions')} items={[
                       { label: t('common.view'), icon: <Eye size={15} />, onClick: () => setProfilePkg(pkg) },
-                      { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => openEdit(pkg), hidden: !canPrice },
-                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeletePkg(pkg), hidden: !canPrice, danger: true },
+                      { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => editPackage(pkg), hidden: !canPrice },
+                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeleteTarget(pkg), hidden: !canPrice, danger: true },
                     ]} />
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-gold)', fontFamily: 'JetBrains Mono, monospace' }}>
                     {formatMoney(pkg.price)}
                   </span>
                   {pkg.duration && <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{durationText(pkg.duration, t)}</span>}
-                  {pkg.sessions && pkg.sessions !== 'Unlimited' && <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{pkg.sessions} {t('members.visitorSessions')}</span>}
+                  <span>{sessionsText(pkg.sessions, t)}</span>
+                  {pkg.isVisitor && !pkg.duration && pkg.durationDays && <span>{durationText(pkg.durationDays + ' Days', t)}</span>}
+                  {pkg.access && <span style={{overflowWrap:'anywhere'}}>{accessText(pkg.access,t)}</span>}
+                  {!pkg.isVisitor && <span>{t('packages.dayPassPrice')} {formatMoney(pkg.dayPassPrice)}</span>}
                   <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'DM Sans', display: 'flex', alignItems: 'center', gap: 4 }}>
                     <Users size={11} strokeWidth={2} />{memberCount}
                   </span>
@@ -626,7 +620,7 @@ export default function PackagesPage() {
           <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('packages.memberPackages')}{!loading && ` (${packages.filter(p => !p.isVisitor).length})`}</span>
           </div>
-          <div className="gem-table-scroll"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="gem-table-scroll"><table style={{ minWidth: 780, width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.01)' }}>
                 {[t('packages.packageName'), t('packages.code'), t('packages.duration'), t('packages.price'), t('packages.sessions'), t('packages.access'), t('common.status'), t('common.actions')].map(h => (
@@ -649,8 +643,8 @@ export default function PackagesPage() {
                   <td style={td}>
                     <RowMenu title={t('common.actions')} items={[
                       { label: t('common.view'), icon: <Eye size={15} />, onClick: () => setProfilePkg(pkg) },
-                      { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => openEdit(pkg), hidden: !canPrice },
-                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeletePkg(pkg), hidden: !canPrice, danger: true },
+                      { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => editPackage(pkg), hidden: !canPrice },
+                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeleteTarget(pkg), hidden: !canPrice, danger: true },
                     ]} />
                   </td>
                 </tr>
@@ -665,9 +659,8 @@ export default function PackagesPage() {
         <div style={cardStyle}>
           <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('packages.visitorBundles')}{!loading && ` (${vPkgs.length})`}</span>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('packages.cheaperPerSession')}</span>
           </div>
-          <div className="gem-table-scroll"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="gem-table-scroll"><table style={{ minWidth: 780, width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.01)' }}>
                 {[t('packages.bundle'), t('packages.sessions'), t('packages.pricePerSessionHeader'), t('packages.totalPrice'), t('common.status'), t('common.actions')].map(h => (
@@ -680,7 +673,7 @@ export default function PackagesPage() {
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div>{pkg.access && <small>{accessText(pkg.access, t)}</small>}</td>
+                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div><div>{durationText(pkg.duration, t)}</div>{pkg.access && <small>{accessText(pkg.access, t)}</small>}</td>
                   <td style={td}>
                     <span style={{ background: 'var(--accent-blue-dim)', color: 'var(--accent-blue)', borderRadius: 6, padding: '2px 10px', fontSize: 12, fontWeight: 600 }}>
                       {t(pkg.sessions === 1 ? 'packages.nSession' : 'packages.nSessions', { n: pkg.sessions })}
@@ -693,7 +686,7 @@ export default function PackagesPage() {
                     <RowMenu title={t('common.actions')} items={[
                       { label: t('common.view'), icon: <Eye size={15} />, onClick: () => setProfilePkg(packages.find(p => p.id === pkg.id) || pkg) },
                       { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => openEditV(pkg), hidden: !canPrice },
-                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeleteVPkg(pkg), hidden: !canPrice, danger: true },
+                      { label: t('common.delete'), icon: <Trash2 size={15} />, onClick: () => setDeleteTarget({ ...pkg, name: pkg.label }), hidden: !canPrice, danger: true },
                     ]} />
                   </td>
                 </tr>

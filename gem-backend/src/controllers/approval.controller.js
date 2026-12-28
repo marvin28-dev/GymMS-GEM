@@ -107,7 +107,7 @@ function readParams(action, raw) {
 
 async function getMember(gymId, idOrCode) {
   if (!isId(idOrCode)) return null;
-  return prisma.member.findFirst({ where: { gymId, OR: [{ id: idOrCode }, { memberCode: idOrCode }] } });
+  return prisma.member.findFirst({ where: { gymId, recycledAt: null, OR: [{ id: idOrCode }, { memberCode: idOrCode }] } });
 }
 
 async function notifyManagers(gymId, title, body, link) {
@@ -242,6 +242,9 @@ async function create(req, res) {
   await bestEffort(notifyManagers(req.user.gymId, 'Approval needed',
     `${requestedByName || 'The front desk'}: ${summary}. Reason: ${String(note).trim()}`, link), 'Approval notification');
 
+  require('../utils/activityLog').logActivity(req, {
+    category: 'authorization', action: 'approval.requested', summary, target: { type: 'member', id: memberId },
+  });
   res.status(201).json({ ...request, taskId });
 }
 
@@ -317,6 +320,9 @@ async function resolve(req, res, approve) {
       },
     }), 'Approval answer notification');
   }
+  if (req.body.note) require('../utils/activityLog').logActivity(req, {
+    category: 'authorization', action: 'approval.' + outcome.status, summary: request.summary, target: { type: 'member', id: request.memberId },
+  });
   res.json({ request: { ...request, status: outcome.status }, member: updatedMember });
 }
 

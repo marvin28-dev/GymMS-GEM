@@ -90,6 +90,16 @@ async function checkIn(req, res) {
   if (req.body.qr !== undefined) {
     const owner = await require('./memberCard.controller').cardOwner(gymId, req.body.qr);
     if (!owner) return res.status(400).json({ error: 'Invalid or replaced card', code: 'INVALID_CARD' });
+    if (!owner.photo) {
+      if (!accessCode) return res.status(400).json({ error: 'Enter the PIN', code: 'PIN_REQUIRED' });
+      if (codeTries.lockedFor(triesKey)) return res.status(429).json({ error: 'Too many attempts' });
+      if (accessCode !== owner.accessCode) {
+        codeTries.miss(triesKey);
+        return res.status(400).json({ error: 'Incorrect PIN', code: 'INVALID_CARD' });
+      }
+      where.accessCode = accessCode;
+    }
+    where.disabledAt = null;
     where.id = owner.id;
     where.cardVersion = owner.cardVersion;
   } else if (accessCode) {
@@ -103,14 +113,14 @@ async function checkIn(req, res) {
   }
 
   const [found, gym] = await Promise.all([
-    prisma.member.findFirst({ where, select: { id: true } }),
+    prisma.member.findFirst({ where: { ...where, disabledAt: null, recycledAt: null }, select: { id: true } }),
     prisma.gym.findUnique({ where: { id: gymId }, select: { registrationFeeRequired: true, registrationFeeFrequency: true, registrationGracePeriodDays: true } }),
   ]);
 
   // Nobody by that code on the membership list. It may be an employee's own
   // 4-digit code, which they use when they come in to train on their own time.
   // That is a visit to the gym, never a shift: work is clocked by name.
-  if (!found && accessCode) {
+  if (!found && accessCode && req.body.qr === undefined) {
     const staff = await prisma.staff.findFirst({
       where: { gymId, accessCode },
       select: { id: true, firstName: true, lastName: true, avatarColor: true, photo: true, role: true, isActive: true },
@@ -150,6 +160,11 @@ async function checkIn(req, res) {
   const outcome = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Member" WHERE "id" = ${found.id} FOR UPDATE`;
     const member = await tx.member.findUnique({ where: { id: found.id } });
+
+    if (!member || member.disabledAt || member.recycledAt) return { status: 404, body: { error: 'Member not found' } };
+    if (req.body.qr !== undefined && (member.cardVersion !== where.cardVersion || (!member.photo && (!accessCode || accessCode !== member.accessCode)))) {
+      return { status: 400, body: { error: 'Invalid or replaced card', code: 'INVALID_CARD' } };
+    }
 
     // Correct status on the fly before check-in gate
     const now = new Date();
@@ -284,6 +299,9 @@ async function checkIn(req, res) {
         member: { ...record.member, passesRemaining: updatedMember.passesRemaining, dayPasses: updatedMember.dayPasses, isVisitor: updatedMember.isVisitor, status: updatedMember.status },
       },
     };
+  });
+  if (note && outcome.status === 201) logActivity(req, {
+    category: 'members', action: 'attendance.note', summary: 'Check-in note', target: { type: 'member', id: found.id },
   });
   return res.status(outcome.status).json(outcome.body);
  } catch (err) {

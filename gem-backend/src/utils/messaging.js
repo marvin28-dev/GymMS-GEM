@@ -18,7 +18,7 @@ function audienceWhere(gymId, audience = {}) {
 }
 
 function groupWhere(gymId, audience) {
-  const base = { gymId, status: { not: 'deactivated' } };
+  const base = { gymId, recycledAt: null, status: { not: 'deactivated' } };
   const today = new Date(); today.setHours(0, 0, 0, 0);
   switch (audience.type) {
     case 'active': return { ...base, status: { in: ['active', 'expiring', 'visitor'] } };
@@ -109,7 +109,7 @@ async function deliverCommunication(id, { only = null } = {}) {
   if (!comm) return null;
   const gym = await prisma.gym.findUnique({ where: { id: comm.gymId } });
   const members = only
-    ? await prisma.member.findMany({ where: { gymId: comm.gymId, id: { in: [...new Set(only.map(d => d.memberId).filter(Boolean))] } }, select: MEMBER_FIELDS })
+    ? await prisma.member.findMany({ where: { gymId: comm.gymId, recycledAt: null, id: { in: [...new Set(only.map(d => d.memberId).filter(Boolean))] } }, select: MEMBER_FIELDS })
     : await resolveAudience(comm.gymId, comm.audience || {});
   const byId = new Map(members.map(m => [m.id, m]));
   const rows = [];

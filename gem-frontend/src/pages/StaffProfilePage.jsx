@@ -547,7 +547,7 @@ export default function StaffProfilePage() {
           setSalary(sal);
           if (sal > 0) setSalaryConfigured(true);
         }
-        if (s.schedule && typeof s.schedule === 'object') {
+        {
           // Never over an unsaved change, and for the mode and week on screen:
           // one-week mode shows that week's exception, not the repeating pattern
           const view = rotaView.current;
@@ -555,8 +555,8 @@ export default function StaffProfilePage() {
             const weekOverride = view.mode === 'week' ? s.scheduleOverrides?.[view.week] : null;
             setSchedule({ ...emptySchedule, ...(weekOverride || s.schedule) });
           }
-          const hasWorkingDay = Object.values(s.schedule).some(d => d && !d.off);
-          if (hasWorkingDay) setScheduleConfigured(true);
+          const hasWorkingDay = Object.values(s.schedule || {}).some(d => d && !d.off);
+          setScheduleConfigured(hasWorkingDay || Object.keys(s.scheduleOverrides || {}).length > 0);
         }
         if (s.scheduleOverrides && typeof s.scheduleOverrides === 'object') {
           setScheduleOverrides(s.scheduleOverrides);
@@ -1482,7 +1482,7 @@ export default function StaffProfilePage() {
     setScheduleMode(mode);
     setSelectedWeek(weekKeyValue);
     if (mode === 'repeating') {
-      setSchedule(prev => ({ ...emptySchedule, ...(memberData?.schedule || prev) }));
+      setSchedule({ ...emptySchedule, ...(memberData?.schedule || {}) });
     } else {
       const override = scheduleOverrides[weekKeyValue];
       // A week with no override starts from the repeating pattern
@@ -1518,6 +1518,7 @@ export default function StaffProfilePage() {
     try {
       await updateStaff(id, { scheduleOverrides: next });
       setScheduleOverrides(next);
+      setScheduleConfigured(Object.keys(next).length > 0 || Object.values(memberData?.schedule || {}).some(d => d && !d.off));
       setSchedule({ ...emptySchedule, ...(memberData?.schedule || {}) });
       setScheduleDirty(false);
       setScheduleSaved(true);
@@ -1963,7 +1964,6 @@ export default function StaffProfilePage() {
         {/* ── Schedule tab ── */}
         {activeTab === 'Schedule' && (
           <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {canEditSchedule && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 4 }}>
                 <div style={{ display: 'flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
                   {[
@@ -2004,7 +2004,7 @@ export default function StaffProfilePage() {
                       <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                         {scheduleOverrides[selectedWeek] ? t('staff.customWeek') : t('staff.followsPatternShort')}
                       </span>
-                      {scheduleOverrides[selectedWeek] && (
+                      {canEditSchedule && scheduleOverrides[selectedWeek] && (
                         <button onClick={clearWeekOverride}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--text-muted)', fontFamily: 'DM Sans', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 }}>
                           {t('staff.clearWeek')}
@@ -2014,7 +2014,6 @@ export default function StaffProfilePage() {
                   </>
                 )}
               </div>
-            )}
             {DAYS.map((day, di) => (
               <div key={day} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: '12px 14px', opacity: schedule[day].off ? 0.55 : 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: schedule[day].off ? 0 : 10 }}>
@@ -2865,7 +2864,6 @@ export default function StaffProfilePage() {
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('staff.scheduleReadOnly')}</span>
             )}
           </div>
-          {canEditSchedule && (
             <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
               {/* Segmented toggle */}
               <div style={{ display: 'inline-flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
@@ -2891,7 +2889,7 @@ export default function StaffProfilePage() {
 
               {scheduleMode === 'week' ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>
-                  {scheduleOverrides[selectedWeek] ? (
+                  {canEditSchedule && scheduleOverrides[selectedWeek] ? (
                     <button onClick={clearWeekOverride}
                       style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 }}>
                       {t('staff.clearWeek')}
@@ -2920,7 +2918,6 @@ export default function StaffProfilePage() {
                 <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 'auto' }}>{t('staff.schedRepeatingHint')}</span>
               )}
             </div>
-          )}
 
           <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {scheduleError && <div role="alert" style={{ fontSize: 12, color: 'var(--accent-red)', background: 'var(--accent-red-dim)', border: '1px solid rgba(248,113,113,0.35)', borderRadius: 8, padding: '9px 12px', fontFamily: 'DM Sans' }}>{scheduleError}</div>}

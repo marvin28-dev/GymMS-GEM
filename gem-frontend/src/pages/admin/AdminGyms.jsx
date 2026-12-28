@@ -96,7 +96,7 @@ export default function AdminGyms() {
                   <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{g.members.billable} <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>/ {g.members.total}</span></td>
                   <td style={td}><GymPill g={g} t={t} /></td>
                   <td style={{ ...td, color: isInactive(g) ? 'var(--accent-yellow)' : 'var(--text-secondary)' }}>{lastSeen(g, t)}</td>
-                  <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{money(g.monthlyEstimate, g.currency)}</td>
+                  <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{g.rate == null ? t('rateNeeded') + ' (' + g.currency + ')' : money(g.monthlyEstimate, g.currency)}</td>
                   <td style={{ ...td, width: 44 }} onClick={e => e.stopPropagation()}><RowMenu title={t('common.actions')} items={menu(g)} /></td>
                 </tr>
               ))}

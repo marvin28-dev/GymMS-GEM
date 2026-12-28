@@ -45,7 +45,12 @@ export default function AdminBilling() {
   const goTo = (p) => { setData(null); setNotice(''); setProblem(''); setParams({ period: p }, { replace: true }); };
   const prepare = async () => {
     setBusy('prepare'); setNotice(''); setProblem('');
-    try { const r = await prepareInvoices(period); setNotice(nt(t, 'admin.preparedN', { n: r.data.created })); load(); } catch (e) { setProblem(refusal(e, t('admin.saveFailed'))); }
+    try {
+      const r = await prepareInvoices(period);
+      setNotice(nt(t, 'admin.preparedN', { n: r.data.created }));
+      if (r.data.missingRates?.length) setProblem(t('rateNeeded') + ' - ' + r.data.missingRates.map(g => g.code + ' (' + g.currency + ')').join(', '));
+      load();
+    } catch (e) { setProblem(refusal(e, t('admin.saveFailed'))); }
     setBusy('');
   };
   const sendAll = async () => {
@@ -54,7 +59,10 @@ export default function AdminBilling() {
     setBusy('');
   };
 
-  const cur = data?.invoices[0]?.currency || 'XAF';
+  const total = key => {
+    const groups = Object.entries(data.byCurrency || {});
+    return groups.length ? groups.map(([currency, amounts]) => money(amounts[key], currency)).join(' / ') : money(data.totals[key], data.currency || 'XAF');
+  };
   const drafts = data?.totals.drafts || 0;
   const menu = (inv) => billMenu(inv, t, bills.open, [
     { label: t('admin.openGym'), onClick: () => navigate(`/admin/gyms/${inv.gymId}`) },
@@ -89,10 +97,10 @@ export default function AdminBilling() {
       {failed && !data ? <LoadFailed message={t('admin.loadFailed')} onRetry={load} /> : !data ? <SkeletonCards count={3} /> : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-            <Stat label={t('admin.billed')} value={money(data.totals.billed, cur)} data-total="billed" />
-            <Stat label={t('admin.paid')} value={money(data.totals.paid, cur)} tone="green" data-total="paid" />
-            <Stat label={t('admin.statOutstanding')} value={money(data.totals.outstanding, cur)} data-total="outstanding" />
-            <Stat label={t('admin.overdue')} value={money(data.totals.overdue, cur)} tone={data.totals.overdue ? 'red' : undefined} data-total="overdue" />
+            <Stat label={t('admin.billed')} value={total('billed')} data-total="billed" />
+            <Stat label={t('admin.paid')} value={total('paid')} tone="green" data-total="paid" />
+            <Stat label={t('admin.statOutstanding')} value={total('outstanding')} data-total="outstanding" />
+            <Stat label={t('admin.overdue')} value={total('overdue')} tone={data.totals.overdue ? 'red' : undefined} data-total="overdue" />
           </div>
 
           {data.counts.all > 0 && (

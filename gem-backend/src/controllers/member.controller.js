@@ -54,6 +54,7 @@ async function generateMemberCode(attempt = 0) {
 // hidden on the screen.
 const FITNESS_ROLES = ['trainer', 'instructor', 'coach'];
 function withoutMoney(member, role) {
+  if (member) delete member.packageSnapshot;
   if (!member || !FITNESS_ROLES.includes(role)) return member;
   const rest = { ...member };
   delete rest.balance;
@@ -79,14 +80,14 @@ const ATTENTION_SELECT = {
 
 async function getAll(req, res) {
   const { status } = req.query;
-  const where = { gymId: req.user.gymId };
+  const where = { gymId: req.user.gymId, recycledAt: null };
   if (status) where.status = status;
 
   const members = await prisma.member.findMany({
     where,
     ...(req.query.view === 'attention'
       ? { select: ATTENTION_SELECT }
-      : { include: { package: { select: { id: true, name: true, price: true } }, coach: { select: { id: true, firstName: true, lastName: true } } } }),
+      : { include: { package: { select: { id: true, name: true, price: true, access: true, duration: true, sessions: true } }, coach: { select: { id: true, firstName: true, lastName: true } } } }),
     orderBy: { createdAt: 'desc' },
   });
 
@@ -152,7 +153,7 @@ async function getOne(req, res) {
   const member = await prisma.member.findFirst({
     where: {
       gymId: req.user.gymId,
-      OR: [{ id: req.params.id }, { memberCode: req.params.id }],
+      recycledAt: null, OR: [{ id: req.params.id }, { memberCode: req.params.id }],
     },
     include: {
       package: true,
@@ -186,6 +187,14 @@ async function getOne(req, res) {
   res.json(withoutMoney(member, req.user.role));
 }
 
+function eligibleDob(value) {
+  const day = String(value).slice(0, 10);
+  const birth = new Date(day + 'T00:00:00Z');
+  if (isNaN(birth.getTime()) || birth.toISOString().slice(0, 10) !== day) return false;
+  const now = new Date();
+  return Date.UTC(birth.getUTCFullYear() + 5, birth.getUTCMonth(), birth.getUTCDate()) <= Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
 async function create(req, res) {
   const {
     firstName, lastName, phone, email, gender, avatarColor, photo,
@@ -208,6 +217,7 @@ async function create(req, res) {
   // What a member owes; the gym never owes a member, so it is never below zero
   const owes = balance === undefined || balance === null || balance === '' ? 0 : Number(balance);
   if (!Number.isFinite(owes) || owes < 0) return res.status(400).json({ error: 'The balance must be a number of 0 or more.', field: 'balance' });
+  if (dob && !eligibleDob(dob)) return res.status(400).json({ error: 'Minimum age is five years.', field: 'dob' });
   const givenCode = accessCode === undefined || accessCode === null ? '' : String(accessCode).trim();
   if (givenCode && !/^\d{4,6}$/.test(givenCode)) return res.status(400).json({ error: 'A check-in code is 4 to 6 digits.', field: 'accessCode' });
 
@@ -370,7 +380,7 @@ async function update(req, res) {
   const existing = await prisma.member.findFirst({
     where: {
       gymId: req.user.gymId,
-      OR: [{ id: req.params.id }, { memberCode: req.params.id }],
+      recycledAt: null, OR: [{ id: req.params.id }, { memberCode: req.params.id }],
     },
   });
   if (!existing) return res.status(404).json({ error: 'Member not found' });
@@ -405,6 +415,7 @@ async function update(req, res) {
     Object.entries(req.body).filter(([k]) => ALLOWED_FIELDS.has(k))
   );
 
+  if (safeData.dob && !eligibleDob(safeData.dob)) return res.status(400).json({ error: 'Minimum age is five years.', field: 'dob' });
   if ('dayPasses' in safeData) safeData.dayPasses = Math.max(0, Number(safeData.dayPasses) || 0);
   if ('language' in safeData) {
     const language = readLanguage(safeData.language);
@@ -433,6 +444,11 @@ async function update(req, res) {
     }
   }
 
+  // A portal credential belongs to the registered email, never a later holder.
+  if ('email' in safeData && (safeData.email || '').trim().toLowerCase() !== (existing.email || '').trim().toLowerCase()) {
+    if (await prisma.memberLogin.findUnique({ where: { memberId: existing.id }, select: { memberId: true } })) safeData.portal = { delete: true };
+  }
+  if (safeData.packageId === existing.packageId) delete safeData.packageId;
   const member = await prisma.member.update({
     where: { id: existing.id },
     data: safeData,
@@ -475,7 +491,7 @@ async function remove(req, res) {
   const existing = await prisma.member.findFirst({
     where: {
       gymId: req.user.gymId,
-      OR: [{ id: req.params.id }, { memberCode: req.params.id }],
+      recycledAt: null, OR: [{ id: req.params.id }, { memberCode: req.params.id }],
     },
   });
   if (!existing) return res.status(404).json({ error: 'Member not found' });
@@ -497,7 +513,7 @@ async function sendCode(req, res) {
   const member = await prisma.member.findFirst({
     where: {
       gymId: req.user.gymId,
-      OR: [{ id: req.params.id }, { memberCode: req.params.id }],
+      recycledAt: null, OR: [{ id: req.params.id }, { memberCode: req.params.id }],
     },
     select: { id: true, firstName: true, email: true, accessCode: true, language: true },
   });

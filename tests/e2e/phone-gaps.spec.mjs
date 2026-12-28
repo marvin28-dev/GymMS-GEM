@@ -72,7 +72,7 @@ test('a task can be marked done on a phone', async ({ page }) => {
 
 async function gymWithPackage(name) {
   const owner = await registerGym();
-  const pkg = await call('POST', '/packages', { token: owner.token, body: { name, price: 15000, dayPassPrice: 1500, duration: '1 Months', durationDays: 30, status: 'active' } });
+  const pkg = await call('POST', '/packages', { token: owner.token, body: { name, access: 'Full Access', price: 15000, dayPassPrice: 1500, duration: '1 Months', durationDays: 30, status: 'active' } });
   return { owner, pkg };
 }
 
@@ -88,6 +88,9 @@ test('a package can be viewed, edited and deleted on a phone', async ({ page }) 
 
   await packageMenu(page, 'Phone Plan', 'View');
   await expect(page.getByRole('dialog', { name: 'Package Profile' })).toBeVisible();
+  await page.getByRole('button', { name: /delete package/i }).click();
+  await expect(page.getByRole('button', { name: 'Authorize' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).last().click();
   await page.keyboard.press('Escape');
 
   await packageMenu(page, 'Phone Plan', 'Edit');
@@ -98,7 +101,8 @@ test('a package can be viewed, edited and deleted on a phone', async ({ page }) 
   await expect.poll(async () => (await call('GET', '/packages', { token: owner.token })).find(p => p.id === pkg.id)?.name).toBe('Phone Plan Plus');
 
   await packageMenu(page, 'Phone Plan Plus', 'Delete');
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByPlaceholder('\u2022\u2022\u2022\u2022').fill(owner.accessCode);
+  await page.getByRole('button', { name: 'Authorize' }).click();
   await expect.poll(async () => (await call('GET', '/packages', { token: owner.token })).some(p => p.id === pkg.id)).toBe(false);
 });
 
@@ -215,6 +219,7 @@ test('a package added on a phone keeps the duration in the unit chosen', async (
   await numbers.nth(1).fill('2000');
   await form.locator('select', { has: page.locator('option[value="Days"]') }).selectOption('Days');
   await numbers.nth(2).fill('30');
+  await form.locator('[data-access-option="Full Access"] input').check();
   await form.getByRole('button', { name: 'Add Package' }).click();
 
   await expect.poll(async () => (await call('GET', '/packages', { token: owner.token })).find(p => p.name === 'Thirty Days')?.durationDays).toBe(30);

@@ -633,7 +633,7 @@ export default function FrontDeskPage() {
       const pkgs = pkRes.data || [];
       const todayMembers = (mRes.data || []).filter(m => m.createdAt && dayStr(m.createdAt) === today);
       setDayRegs(todayMembers.map(m => {
-        const pkg = pkgs.find(p => p.id === m.packageId);
+        const pkg = m.package || pkgs.find(p => p.id === m.packageId);
         return {
           name: `${m.firstName} ${m.lastName}`,
           type: (m.isVisitor || m.status === 'visitor') ? 'Visitor' : 'Membership',
@@ -642,7 +642,7 @@ export default function FrontDeskPage() {
         };
       }));
       setTodaySignups(todayMembers.map(m => {
-        const pkg = pkgs.find(p => p.id === m.packageId);
+        const pkg = m.package || pkgs.find(p => p.id === m.packageId);
         return {
           name: `${m.firstName} ${m.lastName}`,
           package: pkg?.name || '',
@@ -1458,13 +1458,13 @@ export default function FrontDeskPage() {
           <div data-fdtour="checkin-search" style={{ display:'flex', flexDirection:'column', alignItems:'center', padding:'24px 28px', overflowY:'auto' }}>
             <div style={{ width:'100%', maxWidth:440 }}>
               <div style={{ fontSize:10, fontWeight:700, letterSpacing:'1.5px', color:'var(--text-muted)', marginBottom:16, fontFamily:'DM Sans', textAlign:'center' }}>{t('frontDesk.checkInMemberOrStaff')}</div>
+              {/* Search */}
+              <div style={{ position:'relative', marginBottom:20 }}>
               <CardScanner onChecked={data => {
                 resetCheckin();
                 const member = membersList.find(m => m.id === data.member.id) || data.member;
                 addCheckinToList(applyCheckInResult(member, { data }), 'member', data.kind || null, data);
               }} />
-              {/* Search */}
-              <div style={{ position:'relative', marginBottom:20 }}>
                 <Search size={16} style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', color:'var(--text-muted)', pointerEvents:'none' }}/>
                 <input value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setPinInput(''); runSearch(e.target.value); }} onKeyDown={e => e.key==='Enter'&&handleCheckIn()} placeholder={t('frontDesk.searchPlaceholderCheckin')} style={{ width:'100%', height:48, background:'var(--bg-elevated)', border:'1px solid var(--border-subtle)', borderRadius:10, paddingLeft:42, paddingRight:80, fontSize:14, color:'var(--text-primary)', fontFamily:'DM Sans', outline:'none', boxSizing:'border-box', transition:'border-color 0.15s' }} onFocus={e=>e.target.style.borderColor='var(--accent-gold)'} onBlur={e=>e.target.style.borderColor='var(--border-subtle)'}/>
                 <div style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', display:'flex', alignItems:'center', gap:4 }}>

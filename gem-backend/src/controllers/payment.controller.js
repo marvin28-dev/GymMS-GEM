@@ -98,7 +98,7 @@ async function create(req, res) {
   // each reading what the other left. Read and written separately, four of
   // five payments taken at the same moment came off nobody's debt.
   const outcome = await prisma.$transaction(async (tx) => {
-    const [member] = await tx.$queryRaw`SELECT "id", "balance", "firstName", "lastName" FROM "Member" WHERE "id" = ${memberId} AND "gymId" = ${req.user.gymId} FOR UPDATE`;
+    const [member] = await tx.$queryRaw`SELECT "id", "balance", "firstName", "lastName" FROM "Member" WHERE "id" = ${memberId} AND "gymId" = ${req.user.gymId} AND "recycledAt" IS NULL FOR UPDATE`;
     if (!member) return { status: 404, body: { error: 'Member not found' } };
     const currentBalance = Number(member.balance) || 0;
     // A payment towards what the member owes can't be more than they owe.

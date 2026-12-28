@@ -3,7 +3,7 @@
 // the money and make the change in one request. Only a manager may set a
 // membership, its balance or its passes directly.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { startServer } from './helpers/server.mjs';
+import { startServer, backend } from './helpers/server.mjs';
 import { registerGym, addStaff, addMember, getMember, daysFromNow, uniqueCode } from './helpers/fixtures.mjs';
 
 let api, stop, prisma, gym, desk, trainer, gold, silver, bundle;
@@ -102,6 +102,8 @@ describe('a day pass', () => {
     expect(res.status).toBe(200);
     expect(res.body.member).toMatchObject({ dayPasses: 1, passesTotal: 1, passesRemaining: 0, status: 'visitor' });
     expect(day(res.body.member.endDate)).toBe(today);
+    const extra = await act(spent.id, 'day-pass', { packageId: gold.id, payments: pay(2000) });
+    expect(day(extra.body.member.endDate)).toBe(daysFromNow(1));
   });
 });
 
@@ -165,4 +167,47 @@ describe('who may change a membership', () => {
     expect((await act(m.id, 'day-pass', { payments: pay(2000) }, other)).status).toBe(404);
     expect(await paymentsOf(m.id)).toEqual([]);
   });
+});
+
+it('keeps existing membership terms across edits and requires both steps to recycle', async () => {
+  const auth = { token: gym.token };
+  const plan = (await api.post('/api/packages', { name: 'Older terms', access: 'Full Access', dayPassPrice: 100, price: 5000, durationDays: 30, sessions: '10' }, auth)).body;
+  const member = await addMember(api, gym.token, { packageId: plan.id });
+  const url = '/api/members/' + member.id;
+  const change = action => api.post('/api/members/recycle/' + member.id, { action }, auth);
+  expect((await api.patch('/api/packages/' + plan.id, { price: 8000, access: 'Pool' }, auth)).status).toBe(200);
+  expect((await api.get(url, auth)).body.package).toMatchObject({ price: 5000, access: 'Full Access' });
+  expect((await change('disable')).status).toBe(200);
+  expect((await change('recycle')).status).toBe(409);
+  await prisma.member.update({ where: { id: member.id }, data: { status: 'cancelled' } });
+  expect((await change('recycle')).status).toBe(200);
+  expect((await api.get(url, auth)).status).toBe(404);
+  expect((await api.get('/api/members/recycle/list', { token: desk.token })).status).toBe(403);
+  expect((await change('restore')).status).toBe(200);
+  expect((await api.get(url, auth)).body.status).toBe('cancelled');
+});
+
+it('recycles inactive staff and cancelled members, protects owners and respects restoration', async () => {
+  const { recycleInactive } = backend('./controllers/recycle.controller.js');
+  const gymId = gym.user.gymId;
+  const createdAt = new Date(daysFromNow(-210));
+  const staff = await addStaff(api, gym);
+  const inactive = await addMember(api, gym.token);
+  const recent = await addMember(api, gym.token);
+  const active = await addMember(api, gym.token);
+  await prisma.member.updateMany({ where: { id: { in: [inactive.id, recent.id] } }, data: { createdAt, status: 'cancelled' } });
+  await prisma.member.update({ where: { id: recent.id }, data: { lastVisit: new Date() } });
+  await prisma.member.update({ where: { id: active.id }, data: { createdAt } });
+  await prisma.staff.updateMany({ where: { gymId, OR: [{ role: 'general_manager' }, { id: staff.id }] }, data: { createdAt, lastLoginAt: createdAt } });
+  const auth = { token: gym.token };
+  const bin = async () => (await api.get('/api/members/recycle/list', auth)).body;
+  await recycleInactive(new Date(), gymId);
+  expect((await bin()).staff.map(s => s.id)).toEqual([staff.id]);
+  const ids = (await bin()).members.map(m => m.id);
+  expect(ids).toContain(inactive.id);
+  expect(ids).not.toContain(active.id);
+  expect(ids).not.toContain(recent.id);
+  expect((await api.post('/api/members/recycle/' + staff.id, { action: 'restore', kind: 'staff' }, auth)).status).toBe(200);
+  await recycleInactive(new Date(), gymId);
+  expect((await bin()).staff).toEqual([]);
 });

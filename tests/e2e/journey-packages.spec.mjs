@@ -14,6 +14,8 @@ test('J-20: a package needs a day pass price, and an edit needs the manager\'s c
   await page.getByRole('button', { name: 'Add Package' }).first().click();
   const form = page.getByRole('dialog', { name: 'Add Package' });
   await form.getByPlaceholder('e.g. Premium 12M').fill(name);
+  await form.getByPlaceholder('e.g. 12', { exact: true }).fill('1');
+  await form.locator('[data-access-option="Full Access"] input').check();
   const amounts = form.getByPlaceholder('0', { exact: true });
   await amounts.nth(0).fill('20000');
   await form.getByRole('button', { name: 'Add Package' }).click();

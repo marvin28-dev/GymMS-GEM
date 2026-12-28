@@ -12,6 +12,8 @@ test('a refused package save stays in the form with the reason', async ({ page }
   await page.getByRole('button', { name: 'Add Package' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('e.g. Premium 12M').fill('Gold Monthly');
+  await dialog.getByPlaceholder('e.g. 12', { exact: true }).fill('1');
+  await dialog.locator('[data-access-option="Full Access"] input').check();
   const amounts = dialog.getByPlaceholder('0', { exact: true });
   await amounts.nth(0).fill('20000');
   await amounts.nth(1).fill('2000');
@@ -30,7 +32,8 @@ test('a refused package delete keeps the package and says why', async ({ page })
   const row = page.getByRole('row').filter({ hasText: 'Silver Monthly' });
   await row.getByRole('button', { name: 'Actions' }).click();
   await page.getByRole('menuitem', { name: /delete/i }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByPlaceholder('\u2022\u2022\u2022\u2022').fill(owner.accessCode);
+  await page.getByRole('button', { name: 'Authorize' }).click();
 
   await expect(page.getByText('Server is down for the test')).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Silver Monthly' })).toBeVisible();
@@ -48,7 +51,8 @@ test('a package members are on is not deleted, and the page says to set it Inact
   const row = page.getByRole('row').filter({ hasText: 'Bronze Monthly' });
   await row.getByRole('button', { name: 'Actions' }).click();
   await page.getByRole('menuitem', { name: /delete/i }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByPlaceholder('\u2022\u2022\u2022\u2022').fill(owner.accessCode);
+  await page.getByRole('button', { name: 'Authorize' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: '1 member(s) are on this package' })).toContainText('Set it to Inactive');
   await expect(row).toBeVisible();

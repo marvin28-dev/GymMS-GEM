@@ -94,7 +94,7 @@ async function getAll(req, res) {
   // Everyone can see who their colleagues are; only management sees the detail
   // that goes with a record, so the pay and access code are stripped for the rest.
   const staff = await prisma.staff.findMany({
-    where: { gymId: req.user.gymId },
+    where: { gymId: req.user.gymId, recycledAt: null },
     select: {
       id: true, firstName: true, lastName: true,
       email: true, phone: true, role: true,
@@ -115,7 +115,7 @@ async function getAll(req, res) {
 
 async function getOne(req, res) {
   const subject = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { id: true, role: true },
   });
   if (!subject) return res.status(404).json({ error: 'Staff not found' });
@@ -126,7 +126,7 @@ async function getOne(req, res) {
 
   // Fetch base fields via Prisma (always safe regardless of client version)
   const staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: {
       id: true, firstName: true, lastName: true,
       email: true, phone: true, role: true,
@@ -319,7 +319,7 @@ function differs(field, incoming, current) {
 
 async function update(req, res) {
   const existing = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
   });
   if (!existing) return res.status(404).json({ error: 'Staff not found' });
 
@@ -512,7 +512,7 @@ async function update(req, res) {
 
 async function remove(req, res) {
   const existing = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
   });
   if (!existing) return res.status(404).json({ error: 'Staff not found' });
   // Switching someone off is the general manager's alone, the same as through
@@ -597,7 +597,7 @@ async function verifyCode(req, res) {
   }
 
   const staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { id: true, accessCode: true, firstName: true, lastName: true, isActive: true },
   });
   if (!staff) return res.status(404).json({ valid: false, error: 'Staff not found' });
@@ -657,7 +657,7 @@ async function findByCode(req, res) {
 
 async function getCode(req, res) {
   let staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { id: true, accessCode: true, role: true, firstName: true, lastName: true },
   });
   if (!staff) return res.status(404).json({ error: 'Staff not found' });
@@ -706,7 +706,7 @@ async function uniqueStaffCode(gymId, current) {
 // his decision. The old code stops working at once.
 async function regenerateCode(req, res) {
   const staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { id: true, firstName: true, lastName: true, accessCode: true },
   });
   if (!staff) return res.status(404).json({ error: 'Staff not found' });
@@ -746,7 +746,7 @@ async function regenerateCode(req, res) {
 // Answers yes or no and nothing else.
 async function checkActive(req, res) {
   const staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { isActive: true },
   });
   res.json({ active: !!staff?.isActive });
@@ -755,7 +755,7 @@ async function checkActive(req, res) {
 // Sends the employee a link to choose a new password
 async function resendInvite(req, res) {
   const staff = await prisma.staff.findFirst({
-    where: { id: req.params.id, gymId: req.user.gymId },
+    where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null },
     select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true, language: true },
   });
   if (!staff) return res.status(404).json({ error: 'Staff not found' });
@@ -790,7 +790,7 @@ const NOTE_CATEGORIES = ['General', 'Performance', 'Warning', 'Commendation', 'H
 // theirs (the page used to send the whole list back). Who may write notes is the
 // same rule as for the staffNotes field; the author is the signed-in account.
 async function addNote(req, res) {
-  const existing = await prisma.staff.findFirst({ where: { id: req.params.id, gymId: req.user.gymId }, select: { id: true, role: true } });
+  const existing = await prisma.staff.findFirst({ where: { id: req.params.id, gymId: req.user.gymId, recycledAt: null }, select: { id: true, role: true } });
   if (!existing) return res.status(404).json({ error: 'Staff not found' });
   const refusal = refuseFields(req.user, existing, ['staffNotes']);
   if (refusal) return res.status(403).json({ error: refusal });
@@ -806,6 +806,10 @@ async function addNote(req, res) {
 
   await prisma.$executeRaw`UPDATE "Staff" SET "staffNotes" = COALESCE("staffNotes", '[]'::jsonb) || ${JSON.stringify([note])}::jsonb WHERE "id" = ${existing.id} AND "gymId" = ${req.user.gymId}`;
   const saved = await prisma.staff.findUnique({ where: { id: existing.id }, select: { staffNotes: true } });
+  logActivity(req, {
+    category: 'staff', action: 'staff.note_added', summary: 'Added a ' + category + ' note to a staff profile',
+    target: { type: 'staff', id: existing.id }, details: { note: content },
+  });
   res.status(201).json({ note, notes: Array.isArray(saved?.staffNotes) ? saved.staffNotes : [note] });
 }
 

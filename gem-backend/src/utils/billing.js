@@ -27,29 +27,34 @@ async function prepareInvoices(period, now = new Date()) {
   const lastDay = new Date(bounds.end.getTime() - 1);
   // Every gym's members counted in one query, not one query a gym
   const [gyms, existing, counts] = await Promise.all([
-    prisma.gym.findMany({ where: { createdAt: { lt: bounds.end } }, select: { id: true, code: true, createdAt: true, trialEndsAt: true, billingRate: true } }),
+    prisma.gym.findMany({ where: { createdAt: { lt: bounds.end } }, select: { id: true, code: true, createdAt: true, trialEndsAt: true, billingRate: true, currency: true, billingRateCurrency: true } }),
     prisma.gymInvoice.findMany({ where: { period }, select: { gymId: true } }),
     prisma.member.groupBy({ by: ['gymId'], where: M.billableWhere(null, lastDay), _count: { _all: true } }),
   ]);
   const taken = new Set(existing.map(i => i.gymId));
   const membersBy = new Map(counts.map(c => [c.gymId, c._count._all]));
   const data = [];
+  const missingRates = [];
   for (const gym of gyms) {
     if (isDemoGym(gym) || taken.has(gym.id)) continue;
     const billableDays = M.billableDaysOf(bounds, M.trialEndOf(gym, settings));
     const members = membersBy.get(gym.id) || 0;
     if (!billableDays || !members) continue;
-    const rate = gym.billingRate ?? settings.pricePerMember;
+    const { rate, currency } = require('../utils/localRate')(gym, settings);
+    if (rate == null) {
+      missingRates.push({ code: gym.code, currency });
+      continue;
+    }
     const amount = M.amountOf({ members, rate, billableDays, daysInPeriod: bounds.days });
     if (!amount) continue;
-    data.push({ gymId: gym.id, period, periodStart: bounds.start, periodEnd: bounds.end, billableDays, daysInPeriod: bounds.days, members, rate, currency: settings.currency, amount });
+    data.push({ gymId: gym.id, period, periodStart: bounds.start, periodEnd: bounds.end, billableDays, daysInPeriod: bounds.days, members, rate, currency, amount });
   }
   // Prepared at the same moment by the job and the admin: the first one stands
   const created = [];
   for (let i = 0; i < data.length; i += 1000) {
     created.push(...await prisma.gymInvoice.createManyAndReturn({ data: data.slice(i, i + 1000), skipDuplicates: true }));
   }
-  return { created };
+  return { created, missingRates };
 }
 
 module.exports = { ...M, platformSettings, prepareInvoices };

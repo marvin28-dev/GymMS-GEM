@@ -1,4 +1,5 @@
-﻿import { checkInErrorText, needsCheckInCode } from '../utils/checkin';
+﻿import CardScanner from '../components/CardScanner';
+import { checkInErrorText, needsCheckInCode } from '../utils/checkin';
 import { useLiveTick } from '../hooks/useLiveRefresh';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatMoney } from '../utils/currency';
@@ -443,6 +444,7 @@ export default function AttendancePage() {
       notes:      null,
     }));
 
+  const [scanTick, setScanTick] = useState(0);
   const liveTick = useLiveTick();
   useEffect(() => {
     softAll([getAttendance({ date: todayISO }), getMembers(), getStaff(), getTimecards({ date: todayISO })])
@@ -462,7 +464,7 @@ export default function AttendancePage() {
       .catch(console.error)
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveTick]);
+  }, [liveTick, scanTick]);
 
   useEffect(() => {
     setTableSearch('');
@@ -836,6 +838,7 @@ export default function AttendancePage() {
           <div style={{ padding: '0 16px 12px' }}>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+              <CardScanner onChecked={() => { clearSearch(); setScanTick(n => n + 1); }} />
               <input
                 ref={searchRef}
                 value={searchTerm}
@@ -845,7 +848,7 @@ export default function AttendancePage() {
                 style={{
                   width: '100%', background: 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)', borderRadius: 12,
-                  padding: '13px 14px 13px 42px', fontSize: 16,
+                  padding: '13px 74px 13px 42px', fontSize: 16,
                   color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none',
                   boxSizing: 'border-box',
                 }}
@@ -1038,13 +1041,14 @@ export default function AttendancePage() {
       {isViewingToday && canManage && <div style={{ ...cardStyle, padding: 20, marginBottom: 24 }}>
         <div style={{ position: 'relative' }}>
           <Search size={17} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+          <CardScanner onChecked={() => { clearSearch(); setScanTick(n => n + 1); }} />
           <input
             ref={searchRef}
             value={searchTerm}
             onChange={e => handleSearch(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t('attendance.searchPlaceholder')}
-            style={{ width: '100%', height: 52, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, paddingLeft: 48, paddingRight: searchTerm ? 44 : 16, fontSize: 14, color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s' }}
+            style={{ width: '100%', height: 52, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, paddingLeft: 48, paddingRight: 74, fontSize: 14, color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s' }}
             onFocus={e => e.target.style.borderColor = 'var(--accent-gold)'}
             onBlur={e => e.target.style.borderColor = 'var(--border-subtle)'}
           />

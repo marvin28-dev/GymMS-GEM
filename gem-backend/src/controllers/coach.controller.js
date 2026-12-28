@@ -89,7 +89,7 @@ function readGoals(g) {
 async function clientRows(gymId, coachId, win) {
   const { monthStart, weekStart } = win;
   const clients = await prisma.member.findMany({
-    where: { gymId, coachId, status: { not: 'deactivated' } },
+    where: { gymId, coachId, recycledAt: null, status: { not: 'deactivated' } },
     select: CLIENT_SELECT,
     orderBy: { firstName: 'asc' },
   });
@@ -313,7 +313,7 @@ async function assign(req, res) {
 // ── PUT /api/coach/goals/:memberId { goals, baseline? } ─────────────────────
 // Their own coach or a manager sets or changes what a member is working towards
 async function setGoals(req, res) {
-  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true, firstName: true, lastName: true, status: true, isVisitor: true, endDate: true, coachId: true, goalSetAt: true } });
+  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, recycledAt: null, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true, firstName: true, lastName: true, status: true, isVisitor: true, endDate: true, coachId: true, goalSetAt: true } });
   if (!member) return res.status(404).json({ error: 'Member not found' });
   if (!isManagement(req.user.role) && String(member.coachId) !== String(req.user.id)) return res.status(403).json({ error: 'Only their coach or a manager can set their goals.' });
   if (isFitness(req.user.role) && membershipEnded(member)) return res.status(403).json({ error: endedMessage(member) });
@@ -336,7 +336,7 @@ const EFFORT = ['easy', 'moderate', 'hard'];
 const NOTE_CATEGORIES = ['general', 'injury', 'nutrition', 'motivation'];
 
 async function listProgress(req, res) {
-  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true } });
+  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, recycledAt: null, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true } });
   if (!member) return res.status(404).json({ error: 'Member not found' });
   const logs = await prisma.progressLog.findMany({
     where: { gymId: req.user.gymId, memberId: member.id },
@@ -349,7 +349,7 @@ async function listProgress(req, res) {
 // Each kind records its own things: a session how long, what was worked and
 // how hard; a measurement the figures; a note what it is about and the text.
 async function addProgress(req, res) {
-  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true, firstName: true, lastName: true, status: true, isVisitor: true, endDate: true, coachId: true } });
+  const member = await prisma.member.findFirst({ where: { gymId: req.user.gymId, recycledAt: null, OR: [{ id: req.params.memberId }, { memberCode: req.params.memberId }] }, select: { id: true, firstName: true, lastName: true, status: true, isVisitor: true, endDate: true, coachId: true } });
   if (!member) return res.status(404).json({ error: 'Member not found' });
   if (isFitness(req.user.role) && membershipEnded(member)) return res.status(403).json({ error: endedMessage(member) });
 

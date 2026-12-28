@@ -1,4 +1,5 @@
-﻿import useLiveRefresh from '../hooks/useLiveRefresh';
+﻿import RecycleBin from '../components/RecycleBin';
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { formatMoney } from '../utils/currency';
 import { packageAllowance } from '../utils/packages';
@@ -225,7 +226,12 @@ function FilterDropdown({ label, options, labels, value, onChange }) {
   );
 }
 
-const MAIN_TAB_KEYS = ['allMembers', 'active', 'inactive'];
+function latestBirthDate() {
+  const d = new Date();
+  const year = d.getFullYear() - 5;
+  return String(year) + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(Math.min(d.getDate(), new Date(year, d.getMonth() + 1, 0).getDate())).padStart(2, '0');
+}
+const MAIN_TAB_KEYS = ['active', 'inactive', 'allMembers'];
 const isVisitorRec = (m) => !!m.isVisitor || m.status === 'visitor';
 
 // All types / Monthly / Visitors, as one segmented control
@@ -246,7 +252,7 @@ function TypeFilter({ value, onChange, t }) {
     </div>
   );
 }
-const MAIN_TABS = ['All Members', 'Active', 'Inactive'];
+const MAIN_TABS = ['Active', 'Inactive', 'All Members'];
 
 const SESSIONS_LEFT_OPTIONS = ['1 left', '≤ 3 left', '≤ 5 left'];
 const GENDER_OPTIONS   = ['Male', 'Female', 'Other'];
@@ -678,6 +684,7 @@ export function AddMemberModal({ open, onClose, onCreated, packagesList = [], gy
 
   const validate = () => {
     const e = {};
+    if (form.dob && form.dob > latestBirthDate()) e.dob = t('minimumAge');
     const req = t('common.required');
     if (!form.firstName.trim()) e.firstName = req;
     if (!form.lastName.trim()) e.lastName = req;
@@ -827,7 +834,7 @@ export function AddMemberModal({ open, onClose, onCreated, packagesList = [], gy
             <input id="member-photo" type="file" accept="image/*" onChange={handlePhoto}
               style={{ display: 'none' }} />
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 5 }}>
-              {t('members.photoHint')}
+              {t('photoPin')} {t('members.photoHint')}
             </div>
             {errors.photo && <div role="alert" data-field-error style={errorStyle}>{errors.photo}</div>}
           </div>
@@ -852,8 +859,8 @@ export function AddMemberModal({ open, onClose, onCreated, packagesList = [], gy
               <option value="Other">{t('common.other')}</option>
             </select>
           </ModalField>
-          <ModalField label={t('members.dob')}>
-            <input autoComplete="off" style={inp(false)} type="date" value={form.dob} onChange={e => set('dob', e.target.value)} />
+          <ModalField label={t('members.dob')} error={errors.dob}>
+            <input autoComplete="off" style={inp(false)} type="date" max={latestBirthDate()} value={form.dob} onChange={e => set('dob', e.target.value)} />
           </ModalField>
           <ModalField label={t('common.email')} required error={errors.email}>
             <input type="email" autoComplete="off" style={inp(errors.email)} value={form.email}
@@ -1037,6 +1044,7 @@ export function AddVisitorModal({ open, onClose, onCreated, packagesList = [], g
 
   const validate = () => {
     const e = {};
+    if (form.dob && form.dob > latestBirthDate()) e.dob = t('minimumAge');
     const req = t('common.required');
     if (!form.firstName.trim())        e.firstName        = req;
     if (!form.lastName.trim())         e.lastName         = req;
@@ -1227,8 +1235,8 @@ export function AddVisitorModal({ open, onClose, onCreated, packagesList = [], g
               <option value="Other">{t('common.other')}</option>
             </select>
           </ModalField>
-          <ModalField label={t('members.dob')}>
-            <input autoComplete="off" style={inp(false)} type="date" value={form.dob}
+          <ModalField label={t('members.dob')} error={errors.dob}>
+            <input autoComplete="off" style={inp(false)} type="date" max={latestBirthDate()} value={form.dob}
               onChange={e => set('dob', e.target.value)} />
           </ModalField>
           <ModalField label={t('common.email')} required error={errors.email}>
@@ -1587,6 +1595,7 @@ export default function MembersPage() {
             <h1 style={{ fontFamily: 'Manrope, sans-serif', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               {t('nav.members')}
             </h1>
+            {getRole() === 'general_manager' && <RecycleBin members={membersList} refresh={loadData} />}
             {canManage && (
               <button
                 onClick={() => setShowAddVisitor(true)}
@@ -1798,6 +1807,7 @@ export default function MembersPage() {
           <h1 style={{ fontFamily: 'Manrope, sans-serif', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
             {t('members.title')}
           </h1>
+            {getRole() === 'general_manager' && <RecycleBin members={membersList} refresh={loadData} />}
           <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             {loading ? t('common.loading') : t('members.summaryLine', { total: membersList.length, active: filterByTab(membersList, 'Active').length, expiring: membersList.filter(membershipEndsThisWeek).length })}
           </p>

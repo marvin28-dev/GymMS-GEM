@@ -50,8 +50,8 @@ async function overview(req, res) {
   const periods = Array.from({ length: 6 }, (_, i) => periodOf(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)));
   const [gyms, invoices, paidThisMonth, support, leads, followUps] = await Promise.all([
     gymSummaries(now),
-    prisma.gymInvoice.findMany({ where: { period: { in: periods } }, select: { period: true, status: true, amount: true, paidAmount: true } }),
-    prisma.gymInvoice.findMany({ where: { status: 'paid', paidAt: { gte: monthStart } }, select: { amount: true, paidAmount: true } }),
+    prisma.gymInvoice.findMany({ where: { period: { in: periods } }, select: { period: true, status: true, currency: true, amount: true, paidAmount: true } }),
+    prisma.gymInvoice.findMany({ where: { status: 'paid', paidAt: { gte: monthStart } }, select: { currency: true, amount: true, paidAmount: true } }),
     prisma.supportRequest.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.lead.count({ where: { status: { in: ['new', 'contacted', 'demo'] }, nextFollowUp: { lte: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) } } }),
@@ -66,7 +66,7 @@ async function overview(req, res) {
   // Ten of each at most, the worst first: the tiles above carry the full counts
   const attention = [
     ...gyms.filter(g => g.owes.overdue > 0).sort((a, b) => b.owes.overdue - a.owes.overdue).slice(0, 10)
-      .map(g => ({ type: 'overdue', gymId: g.id, gymName: g.name, amount: g.owes.overdue, days: Math.floor((now - new Date(g.owes.oldestDue)) / DAY), locked: !!g.locked })),
+      .map(g => ({ type: 'overdue', currency: g.currency, gymId: g.id, gymName: g.name, amount: g.owes.overdue, days: Math.floor((now - new Date(g.owes.oldestDue)) / DAY), locked: !!g.locked })),
     ...[...trialsEnding].sort((a, b) => a.trialDaysLeft - b.trialDaysLeft).slice(0, 10).map(g => ({ type: 'trial_ending', gymId: g.id, gymName: g.name, days: g.trialDaysLeft })),
     ...gyms.filter(g => g.locked && !g.owes.overdue).slice(0, 10).map(g => ({ type: 'locked', gymId: g.id, gymName: g.name, reason: g.locked.reason })),
     ...inactive.slice(0, 5).map(g => ({ type: 'inactive', gymId: g.id, gymName: g.name, days: g.lastActivity ? Math.floor((now - new Date(g.lastActivity)) / DAY) : null })),
@@ -84,10 +84,10 @@ async function overview(req, res) {
     },
     members: { billable: sum(gyms, g => g.members.billable), total: sum(gyms, g => g.members.total) },
     money: {
-      monthlyEstimate: sum(gyms, g => g.monthlyEstimate),
-      collectedThisMonth: sum(paidThisMonth, i => i.paidAmount ?? i.amount),
-      outstanding: sum(gyms, g => g.owes.outstanding),
-      overdue: sum(gyms, g => g.owes.overdue),
+      monthlyEstimate: sum(gyms.filter(g => g.currency === settings.currency), g => g.monthlyEstimate),
+      collectedThisMonth: sum(paidThisMonth.filter(i => i.currency === settings.currency), i => i.paidAmount ?? i.amount),
+      outstanding: sum(gyms.filter(g => g.currency === settings.currency), g => g.owes.outstanding),
+      overdue: sum(gyms.filter(g => g.currency === settings.currency), g => g.owes.overdue),
       overdueGyms: gyms.filter(g => g.owes.overdue > 0).length,
       drafts,
     },
@@ -97,8 +97,8 @@ async function overview(req, res) {
     recentGyms: gyms.slice(0, 5).map(g => ({ id: g.id, name: g.name, code: g.code, createdAt: g.createdAt, onTrial: g.onTrial, trialDaysLeft: g.trialDaysLeft, city: g.city, country: g.country })),
     monthly: periods.map(p => ({
       period: p,
-      billed: sum(invoices.filter(i => i.period === p && ['sent', 'paid'].includes(i.status)), i => i.amount),
-      paid: sum(invoices.filter(i => i.period === p && i.status === 'paid'), i => i.paidAmount ?? i.amount),
+      billed: sum(invoices.filter(i => i.currency === settings.currency && i.period === p && ['sent', 'paid'].includes(i.status)), i => i.amount),
+      paid: sum(invoices.filter(i => i.currency === settings.currency && i.period === p && i.status === 'paid'), i => i.paidAmount ?? i.amount),
     })),
     lastMonth: previousPeriod(now),
   });

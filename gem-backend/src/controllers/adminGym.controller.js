@@ -76,11 +76,12 @@ async function getOne(req, res) {
 // billingRate null goes back to the platform's price; trialEndsAt null back to
 // the usual trial from the day the gym signed up
 async function update(req, res) {
-  const gym = await prisma.gym.findUnique({ where: { id: req.params.id }, select: { id: true } });
+  const gym = await prisma.gym.findUnique({ where: { id: req.params.id }, select: { id: true, currency: true } });
   if (!gym) return res.status(404).json({ error: 'Gym not found' });
   const b = req.body || {};
   const data = {};
   if ('billingRate' in b) {
+    data.billingRateCurrency = gym.currency;
     if (b.billingRate === null || b.billingRate === '') data.billingRate = null;
     else {
       const rate = Number(b.billingRate);

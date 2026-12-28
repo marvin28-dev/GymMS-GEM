@@ -54,6 +54,11 @@ function readPackage(body, creating) {
   else if (body.status !== undefined) data.isActive = body.status !== 'inactive';
   // A membership package says what one day costs, for a member whose
   // membership has lapsed; a visitor bundle is sold by the pass instead
+  if (body.sessions !== undefined && !(body.sessions === 'Unlimited' && !data.isVisitor) && !(Number.isSafeInteger(Number(body.sessions)) && Number(body.sessions) > 0)) {
+    return { error: 'Choose a session limit.', field: 'sessions' };
+  }
+  if (body.durationDays !== undefined && !(data.durationDays > 0)) return { error: 'Choose a positive duration.', field: 'durationDays' };
+  if (body.access !== undefined && !data.access) return { error: 'Choose an access type.', field: 'access' };
   if (creating && data.isVisitor && !data.access?.split(',').some(a => a.trim())) return { error: 'Choose an access type.', field: 'access' };
   if (creating && !data.isVisitor && data.dayPassPrice == null) return { error: 'Enter the day pass price.', field: 'dayPassPrice' };
   return { data };
@@ -95,9 +100,17 @@ async function update(req, res) {
     if (clash) return res.status(409).json({ error: 'A package with this name already exists', field: 'name' });
   }
 
-  const pkg = await prisma.package.update({
-    where: { id: existing.id },
-    data: read.data,
+  const pkg = await prisma.$transaction(async tx => {
+    const updated = await tx.package.update({ where: { id: existing.id }, data: read.data });
+    const terms = ['name','price','minPayment','dayPassPrice','access','sessions','duration','durationDays','maxPasses','description'];
+    if (terms.some(k => updated[k] !== existing[k])) {
+      const packageSnapshot = Object.fromEntries(terms.filter(k => k in existing).map(k => [k, existing[k]]));
+      await tx.member.updateMany({
+        where: { gymId: existing.gymId, packageId: existing.id, packageSnapshot: { equals: require('@prisma/client').Prisma.DbNull } },
+        data: { packageSnapshot },
+      });
+    }
+    return updated;
   });
   const changes = changesBetween(existing, pkg, PACKAGE_FIELDS, {
     format: { price: (v) => money(v), minPayment: (v) => money(v), isActive: (v) => (v === false ? 'Inactive' : 'Active') },

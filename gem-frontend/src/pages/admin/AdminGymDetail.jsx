@@ -149,10 +149,10 @@ function PlanCard({ g, t, onSaved }) {
     <section style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }} aria-labelledby="gym-plan" data-plan-card>
       <div id="gym-plan" style={sectionLabel}>{t('admin.plan')}</div>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.6 }}>
-        {t('admin.planLine', { rate: money(g.rate, g.currency), estimate: money(g.monthlyEstimate, g.currency) })}
+        {g.rate == null ? t('rateNeeded') : t('admin.planLine', { rate: money(g.rate, g.currency), estimate: money(g.monthlyEstimate, g.currency) })}
         {g.owes.outstanding > 0 && <div style={{ color: g.owes.overdue ? 'var(--accent-red)' : 'var(--text-secondary)' }}>{t('admin.owesLine', { amount: money(g.owes.outstanding, g.currency) })}</div>}
       </div>
-      <label style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500, fontFamily: 'DM Sans, sans-serif' }} htmlFor="plan-rate">{t('admin.ownPrice')}</label>
+      <label style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500, fontFamily: 'DM Sans, sans-serif' }} htmlFor="plan-rate">{t('admin.ownPrice')} ({g.currency})</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <input id="plan-rate" inputMode="numeric" value={rate} placeholder={t('admin.standardPrice')} onChange={e => setRate(digitsOnly(e.target.value))} style={{ ...field, flex: 1 }} />
         <button type="button" data-save-rate style={{ ...plainBtn, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => save({ billingRate: rate === '' ? null : Number(rate) })}>{t('common.save')}</button>

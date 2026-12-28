@@ -23,5 +23,5 @@ test('Settings offers only what changes something (desk or phone)', async ({ pag
 
   await page.getByRole('switch', { name: 'Task overdue alerts' }).click();
   await page.getByRole('button', { name: 'Save Changes' }).click();
-  await expect.poll(async () => (await call('GET', '/gyms/me', { token: owner.token })).settings?.notifications).toEqual({ taskOverdue: false, welcomeEmail: true });
+  await expect.poll(async () => (await call('GET', '/gyms/me', { token: owner.token })).settings?.notifications).toEqual({ taskOverdue: false, welcomeEmail: true, payment: true, signup: true, task: true, payroll: true });
 });

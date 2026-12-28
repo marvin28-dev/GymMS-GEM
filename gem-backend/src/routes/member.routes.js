@@ -3,11 +3,14 @@ const ctrl = require('../controllers/member.controller');
 const act = require('../controllers/memberAction.controller');
 const notes = require('../controllers/memberNote.controller');
 const { authenticate } = require('../middleware/auth.middleware');
-const { only, DESK, MANAGEMENT } = require('../middleware/access');
+const { only, OWNER, DESK, MANAGEMENT } = require('../middleware/access');
 
 const cards = require('../controllers/memberCard.controller');
 router.post('/card/sign-in', cards.signIn);
 router.use(authenticate);
+const recycle = require('../controllers/recycle.controller');
+router.get('/recycle/list', only(OWNER), recycle.list);
+router.post('/recycle/:id', only(OWNER), recycle.change);
 router.get('/:id/card', only(MANAGEMENT), cards.manage);
 router.post('/:id/card/replace', only(MANAGEMENT), cards.manage);
 router.get('/', ctrl.getAll);

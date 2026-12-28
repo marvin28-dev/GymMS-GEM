@@ -89,7 +89,7 @@ function action(kind, plan) {
     const id = String(req.params.id);
 
     const outcome = await prisma.$transaction(async (tx) => {
-      const [row] = await tx.$queryRaw`SELECT "id" FROM "Member" WHERE ("id" = ${id} OR "memberCode" = ${id}) AND "gymId" = ${req.user.gymId} FOR UPDATE`;
+      const [row] = await tx.$queryRaw`SELECT "id" FROM "Member" WHERE ("id" = ${id} OR "memberCode" = ${id}) AND "recycledAt" IS NULL AND "gymId" = ${req.user.gymId} FOR UPDATE`;
       if (!row) return { status: 404, body: { error: 'Member not found' } };
       const member = await tx.member.findUnique({ where: { id: row.id }, include: { package: true } });
       const gym = await tx.gym.findUnique({ where: { id: req.user.gymId }, select: { minUpfrontPercent: true, registrationFee: true } });
@@ -192,7 +192,8 @@ const dayPass = action('day_pass', async ({ member, today, body, findPackage }) 
         // passes left on a bundle that has run out go with it
         passesTotal: unused > 0 ? passesOf(member) + 1 : 1,
         ...(unused > 0 ? {} : { passesRemaining: 0 }),
-        ...(!member.endDate || dayOf(member.endDate) < today ? { endDate: asDate(today) } : {}),
+        packageId: pkg.id,
+        endDate: asDate(member.endDate && dayOf(member.endDate) >= today ? addDays(dayOf(member.endDate), 1) : today),
       }
     : { dayPasses: held + 1 };
   return { charge: price, minimum: price, keepsBalance: true, paymentType: 'product', note: `Day pass - ${pkg.name}`, summary: 'Sold a day pass', data };

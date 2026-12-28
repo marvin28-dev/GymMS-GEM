@@ -63,6 +63,8 @@ async function sendMemberWelcome(member, gymId) {
       [W.validUntil, E.longDate(member.endDate, lang)],
     ]),
     E.note(E.esc(W.keepCode)),
+    gym.code && E.button((process.env.FRONTEND_URL || 'http://localhost:5173') + '/' + encodeURIComponent(gym.code) + '/member',
+      lang === 'fr' ? 'Ma carte et mon profil : ajoutez ce lien aux favoris' : 'My card and profile (bookmark this link)'),
     E.p(W.seeYou),
   ].join('');
 

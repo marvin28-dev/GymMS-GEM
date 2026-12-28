@@ -26,7 +26,9 @@ const PORT = process.env.PORT || 5000;
 let jobs = [];
 const server = app.listen(PORT, () => {
   console.log(`GEM backend running on http://localhost:${PORT}`);
-  jobs = [startPayrollReminders(), startTaskReminders(), startLogRetention(), startFreezeFees(), startScheduledMessages(), startMonthlyBills()];
+  const recycle = () => require('./controllers/recycle.controller').recycleInactive().catch(e => console.error('Recycle failed', e.code));
+  recycle();
+  jobs = [setInterval(recycle, 86400000), startPayrollReminders(), startTaskReminders(), startLogRetention(), startFreezeFees(), startScheduledMessages(), startMonthlyBills()];
 });
 
 // A deploy stops this server with SIGTERM; Node's default is to quit on the

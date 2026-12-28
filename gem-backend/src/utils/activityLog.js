@@ -34,6 +34,10 @@ async function actorFor(user) {
 function logActivity(req, entry) {
   const gymId = entry.gymId || req?.user?.gymId;
   if (!gymId || !entry.summary) return;
+  const note = ['members','money','staff','payroll','timecards','authorization'].includes(entry.category)
+    && (req?.body?.note || req?.body?.notes || req?.body?.goalNote);
+  const details = typeof note === 'string' && note.trim()
+    ? { note: note.trim(), ...entry.details } : entry.details;
   (async () => {
     const actor = entry.actor !== undefined ? entry.actor : await actorFor(req?.user);
     await prisma.activityLog.create({
@@ -47,7 +51,7 @@ function logActivity(req, entry) {
         summary: entry.summary,
         targetType: entry.target?.type || null,
         targetId: entry.target?.id != null ? String(entry.target.id) : null,
-        details: entry.details ?? undefined,
+        details: details ?? undefined,
       },
     });
   })().catch(err => console.error('Activity log write failed:', err.message));

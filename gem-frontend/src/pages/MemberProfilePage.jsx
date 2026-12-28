@@ -1851,8 +1851,8 @@ function DayPassModal({ open, onClose, member, packagesList = [], onApplied, onS
   // lapsed member buys one on their own package; a visitor picks which monthly
   // package the day is for (visitor bundles are renewed, not bought as passes).
   const monthlyPkgs = packagesList.filter(p => !p.isVisitor && p.dayPassPrice != null && p.isActive !== false && (p.status || 'active') === 'active');
-  const ownPkg = packagesList.find(p => String(p.id) === String(member?.packageId))
-    || (member?.package && typeof member.package === 'object' ? member.package : null);
+  const ownPkg = member?.package?.dayPassPrice != null ? member.package
+    : packagesList.find(p => String(p.id) === String(member?.packageId));
   const [pickedId, setPickedId]         = useState('');
   const [showPayment, setShowPayment]   = useState(false);
   const [saving, setSaving]             = useState(false);

@@ -28,7 +28,7 @@ export default function AdminOverview() {
   const grid = { display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, minmax(0, 1fr))', gap: 10 };
 
   const ATTENTION = {
-    overdue: [AlertTriangle, 'red', (a) => nt(t, a.locked ? 'admin.attOverduePaused' : 'admin.attOverdue', { gym: a.gymName, amount: money(a.amount, cur), n: a.days }), (a) => `/admin/gyms/${a.gymId}`],
+    overdue: [AlertTriangle, 'red', (a) => nt(t, a.locked ? 'admin.attOverduePaused' : 'admin.attOverdue', { gym: a.gymName, amount: money(a.amount, a.currency || cur), n: a.days }), (a) => `/admin/gyms/${a.gymId}`],
     trial_ending: [Clock, 'amber', (a) => nt(t, 'admin.attTrialEnding', { gym: a.gymName, n: a.days }), (a) => `/admin/gyms/${a.gymId}`],
     locked: [Lock, 'red', (a) => t('admin.attLocked', { gym: a.gymName }), (a) => `/admin/gyms/${a.gymId}`],
     inactive: [Moon, 'grey', (a) => (a.days == null ? t('admin.attNeverUsed', { gym: a.gymName }) : t('admin.attInactive', { gym: a.gymName, n: a.days })), (a) => `/admin/gyms/${a.gymId}`],

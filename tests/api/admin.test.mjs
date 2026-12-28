@@ -3,7 +3,7 @@
 // and support answer), a month's bills from draft to paid, the monthly job,
 // leads from the landing page, answering problem reports, announcements and
 // the platform's settings. Email goes to the fake Resend client.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { startServer, backend, outbox } from './helpers/server.mjs';
 import { registerGym, addStaff, addMember, uniqueCode, eventually, OWNER_PASSWORD } from './helpers/fixtures.mjs';
 
@@ -207,7 +207,16 @@ describe('a month\'s bills', () => {
     await api.post(`/api/admin/gyms/${gymId}/lock`, { reason: 'Bill overdue' }, as(admin));
 
     expect((await api.post(`/api/admin/invoices/${draft.id}/paid`, { method: 'pigeon' }, as(admin))).body.field).toBe('method');
-    const paid = (await api.post(`/api/admin/invoices/${draft.id}/paid`, { method: 'mobile_money', reference: 'MP123' }, as(admin))).body;
+    const morning = new Date();
+    morning.setHours(8, 0, 0, 0);
+    const paidOn = [morning.getFullYear(), String(morning.getMonth()+1).padStart(2, '0'), String(morning.getDate()).padStart(2, '0')].join('-');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(morning);
+    let paid;
+    try {
+      paid = (await api.post(`/api/admin/invoices/${draft.id}/paid`, { method: 'mobile_money', reference: 'MP123', paidOn }, as(admin))).body;
+      expect(new Date(paid.paidAt).getTime()).toBeLessThanOrEqual(morning.getTime());
+    } finally { vi.useRealTimers(); }
     expect(paid).toMatchObject({ state: 'paid', paidAmount: 1200, paidMethod: 'mobile_money', paidReference: 'MP123', reopened: true });
     expect((await api.get('/api/members', as(gym.token))).status).toBe(200);
     expect(await eventually(() => mailTo(gym.email, 'Thank you: GEM received').length === 1)).toBe(true);
@@ -357,4 +366,16 @@ describe('guessing the admin password', () => {
     const next = await api.post('/api/admin/login', ADMIN);
     expect(next.status).toBe(429);
   });
+});
+
+it('requires an explicit Nigerian rate and preserves the invoice denomination', async () => {
+  const { gymId, period, gym } = await payingGym({ members: 2 });
+  await prisma.gym.update({ where: { id: gymId }, data: { currency: 'NGN', billingRate: null } });
+  const bill = () => prisma.gymInvoice.findUnique({ where: { gymId_period: { gymId, period } } });
+  await billing.prepareInvoices(period);
+  expect(await bill()).toBeNull();
+  expect((await api.patch('/api/admin/gyms/' + gymId, { billingRate: 450 }, as(admin))).status).toBe(200);
+  await billing.prepareInvoices(period);
+  expect(await bill()).toMatchObject({ currency: 'NGN', rate: 450 });
+  expect((await api.get('/api/billing', as(gym.token))).body).toMatchObject({ rate: 450, currency: 'NGN' });
 });

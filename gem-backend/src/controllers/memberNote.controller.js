@@ -9,7 +9,7 @@ const MAX_TEXT = 2000;
 const SELECT = { id: true, category: true, text: true, authorName: true, authorId: true, createdAt: true };
 
 const memberOf = (req) => prisma.member.findFirst({
-  where: { gymId: req.user.gymId, OR: [{ id: req.params.id }, { memberCode: req.params.id }] },
+  where: { gymId: req.user.gymId, recycledAt: null, OR: [{ id: req.params.id }, { memberCode: req.params.id }] },
   select: { id: true, firstName: true, lastName: true },
 });
 
@@ -38,7 +38,7 @@ async function add(req, res) {
     select: SELECT,
   });
   logActivity(req, {
-    category: 'members', action: 'member.note_added',
+    category: 'members', action: 'member.note_added', details: { note: text },
     summary: `Added a ${category.toLowerCase()} note to ${member.firstName} ${member.lastName}'s profile`,
     target: { type: 'member', id: member.id },
   });

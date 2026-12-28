@@ -16,7 +16,7 @@ async function status(req, res) {
 async function mine(req, res) {
   const now = new Date();
   const settings = await platformSettings();
-  const gym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { createdAt: true, trialEndsAt: true, billingRate: true, lockedAt: true, lockReason: true } });
+  const gym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { createdAt: true, trialEndsAt: true, billingRate: true, currency: true, billingRateCurrency: true, lockedAt: true, lockReason: true } });
   const [members, invoices] = await Promise.all([
     prisma.member.count({ where: billableWhere(req.user.gymId, now) }),
     // A draft is GEM's work in progress: the gym sees a bill once it is sent
@@ -24,11 +24,11 @@ async function mine(req, res) {
   ]);
   const trialEnd = trialEndOf(gym, settings);
   const onTrial = trialEnd > now;
-  const rate = gym.billingRate ?? settings.pricePerMember;
+  const { rate, currency } = require('../utils/localRate')(gym, settings);
   res.json({
-    rate, currency: settings.currency,
+    rate, currency,
     trialEndsAt: trialEnd, onTrial, trialDaysLeft: onTrial ? Math.ceil((trialEnd - now) / DAY) : 0,
-    members, estimate: onTrial ? 0 : members * rate,
+    members, estimate: rate == null ? null : onTrial ? 0 : members * rate,
     invoices: invoices.map(i => ({
       id: i.id, period: i.period, members: i.members, rate: i.rate, currency: i.currency, billableDays: i.billableDays, daysInPeriod: i.daysInPeriod,
       discount: i.discount, amount: i.amount, note: i.note, sentAt: i.sentAt, dueDate: i.dueDate, paidAt: i.paidAt, paidAmount: i.paidAmount,

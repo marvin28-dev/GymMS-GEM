@@ -9,7 +9,7 @@ const inFrench = (page) => page.addInitScript(() => { if (/^https?:$/.test(locat
 
 test('in French, Packages shows the length, the session limit and the code prompt in French', async ({ page }) => {
   const owner = await registerGym();
-  await call('POST', '/packages', { token: owner.token, body: { name: 'Plan Or', price: 60000, dayPassPrice: 2000, duration: '6 Months', durationDays: 180, sessions: 'Unlimited', status: 'active' } });
+  await call('POST', '/packages', { token: owner.token, body: { name: 'Plan Or', access: 'Full Access', price: 60000, dayPassPrice: 2000, duration: '6 Months', durationDays: 180, sessions: 'Unlimited', status: 'active' } });
   await inFrench(page);
   await signIn(page, owner);
   await page.goto('/packages');

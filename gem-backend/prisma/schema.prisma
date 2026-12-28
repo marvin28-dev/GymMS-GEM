@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Gym {
+  billingRateCurrency String?
   id                          String    @id @default(cuid())
   code                        String    @unique
   name                        String
@@ -75,6 +76,9 @@ model Gym {
 }
 
 model Staff {
+  recycledAt DateTime?
+  restoredAt DateTime?
+  lastLoginAt DateTime?
   id                 String    @id @default(cuid())
   gymId              String
   firstName          String
@@ -201,6 +205,11 @@ model PayAdjustment {
 }
 
 model Member {
+  recycledAt DateTime?
+  restoredAt DateTime?
+  disabledAt DateTime?
+  packageSnapshot Json?
+  portal MemberLogin?
   cardVersion            Int          @default(0)
   id                     String       @id @default(cuid())
   gymId                  String
@@ -975,4 +984,13 @@ model ActivityLog {
 
   @@index([gymId, createdAt])
   @@index([createdAt])
+}
+
+model MemberLogin {
+  memberId String @id
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gymId String
+  email String
+  passwordHash String
+  @@unique([gymId, email])
 }
