@@ -129,7 +129,14 @@ function Portal({ gymCode }) {
       if (data.key !== gymCode) navigate('/' + data.key + '/member', { replace: true });
       else setGym(data);
     }).catch(err => {
-      if (active) setError(err.response?.status === 429 ? 'card.wait' : 'memberAccess.unavailable');
+      if (!active) return;
+      // During a rolling deploy, older servers route this public lookup to staff auth.
+      // Only an original gym code can be passed to the older sign-in endpoint.
+      if (err.response?.status === 401 && /^[a-z0-9-]{1,40}$/i.test(gymCode)) {
+        setGym({ key: gymCode, legacy: true });
+        return;
+      }
+      setError(err.response?.status === 429 ? 'card.wait' : 'memberAccess.unavailable');
     });
     return () => { active = false; };
   }, [gymCode, navigate]);

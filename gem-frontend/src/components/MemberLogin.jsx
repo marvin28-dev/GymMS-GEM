@@ -5,7 +5,8 @@ import { postCard } from '../services/memberCard.service';
 export default function MemberLogin({ gym, load, busy, error, setError, field, button }) {
   const { t } = useLanguage();
   const [mode, setMode] = useState('id');
-  const [step, setStep] = useState('email');
+  const initialStep = gym.legacy ? 'password' : 'email';
+  const [step, setStep] = useState(initialStep);
   const [email, setEmail] = useState('');
   const [checking, setChecking] = useState(false);
   const disabled = busy || checking;
@@ -36,14 +37,14 @@ export default function MemberLogin({ gym, load, busy, error, setError, field, b
       {['id','email'].map(key => <button key={key} type="button" aria-pressed={mode === key} disabled={disabled}
         style={{ flex: 1, padding: '12px 4px', fontWeight: 600, background: 'none', cursor: 'pointer', border: 0,
           color: key === mode ? 'var(--accent-gold)' : 'var(--text-secondary)', borderBottom: '2px solid ' + (key === mode ? 'var(--accent-gold)' : 'transparent') }}
-        onClick={() => { setMode(key); setStep('email'); setError(''); }}>
+        onClick={() => { setMode(key); setStep(initialStep); setError(''); }}>
         {key === 'id' ? t('card.id') : 'Email'}
       </button>)}
     </div>
     <form key={mode} style={{ display: 'grid', gap: 18, marginTop: 8 }} onSubmit={submit}>
       {byEmail ? <label style={label}>Email
         <input required type="email" name="email" autoComplete="username" style={field} value={email}
-          readOnly={disabled} onChange={e => { setEmail(e.target.value); setStep('email'); setError(''); }} />
+          readOnly={disabled} onChange={e => { setEmail(e.target.value); setStep(initialStep); setError(''); }} />
       </label> : <label style={label}>{t('card.id')}
         <input name="memberCode" required autoComplete="username" placeholder="GEM-0001" style={field} />
       </label>}

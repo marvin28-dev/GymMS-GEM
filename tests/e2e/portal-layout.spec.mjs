@@ -85,3 +85,19 @@ test('email tab shows the correct gym and asks for PIN before setting the first 
   await expect(page.locator('#gem-card-print img[alt=QR]')).toBeVisible();
   await expect(page.getByText('Special plan')).not.toBeVisible();
 });
+
+test('older bookmarks retain the original gym during a backend rollout', async ({ page }) => {
+  const owner = await registerGym();
+  const member = await call('POST', '/members', { token: owner.token, body: {
+    firstName: 'Eva', lastName: 'Test', city: 'Douala', region: 'Littoral', accessCode: '53121',
+  } });
+  await page.route('**/members/card/lookup', route => route.fulfill({ status: 401, json: { error: 'Unauthorized' } }));
+  await page.goto('/' + owner.gymCode + '/member');
+  await page.locator('[name=memberCode]').fill(member.memberCode);
+  await page.locator('[name=pin]').fill('53121');
+  await page.locator('form button').click();
+  await expect(page.getByRole('img', { name: 'QR' })).toBeVisible();
+  await page.goto('/g_' + owner.user.gymId + '/member');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('[name=memberCode]')).toHaveCount(0);
+});
