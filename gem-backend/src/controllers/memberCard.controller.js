@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const prisma = require('../utils/prisma');
 const { attemptCounter, refuseTooMany } = require('../utils/attempts');
@@ -37,29 +38,91 @@ function profile(res, m, extra = {}) {
   });
 }
 
+const lookups = attemptCounter({ max: 40, windowMs: 900000 });
+const eligible = { recycledAt: null, disabledAt: null, status: { not: 'deactivated' } };
+
+// Keep older bookmarks working. The underscore separates IDs from legacy codes.
+async function resolveGym(value) {
+  const key = String(value || '').trim();
+  const filter = /^g_[a-zA-Z0-9-]{1,64}$/.test(key) ? { id: key.slice(2) }
+    : /^[a-z0-9-]{1,40}$/i.test(key) ? { code: key.toLowerCase() } : null;
+  if (!filter) return null;
+  return prisma.gym.findFirst({
+    where: { ...filter, lockedAt: null },
+    select: { id: true, name: true, location: true, city: true, country: true },
+  });
+}
+
+async function lookup(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const wait = lookups.lockedFor(req.ip);
+  if (wait) return refuseTooMany(res, wait);
+  lookups.count(req.ip);
+  const gym = await resolveGym(req.body?.gymCode);
+  if (!gym) return res.status(404).json({ error: 'Gym unavailable' });
+  if (req.body.email === undefined) {
+    return res.json({ key: 'g_' + gym.id, name: gym.name, location: [...new Set([gym.location, gym.city, gym.country].filter(Boolean))].join(', ') });
+  }
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (!email || email.length > 254) return res.status(400).json({ error: 'Invalid email' });
+  const member = await prisma.member.findFirst({
+    where: { ...eligible, gymId: gym.id, email: { equals: email, mode: 'insensitive' } },
+    select: { portal: { select: { email: true } } },
+  });
+  // Unknown addresses receive the same setup prompt as accounts without passwords.
+  return res.json({ hasPassword: member?.portal?.email === email });
+}
+
+const validPassword = value => typeof value === 'string' && value.length >= 8 && Buffer.byteLength(value) <= 72;
+
+async function changePassword(req, res) {
+  const { memberCode, password, newPassword } = req.body || {};
+  const gym = await resolveGym(req.body?.gymCode);
+  const key = gym?.id + ':' + memberCode;
+  const wait = addresses.lockedFor(req.ip) || accounts.lockedFor(key);
+  if (wait) return refuseTooMany(res, wait);
+  const member = gym && typeof memberCode === 'string' && await prisma.member.findFirst({
+    where: { ...eligible, gymId: gym.id, memberCode }, select: { id: true, portal: true },
+  });
+  if (!member?.portal || !validPassword(password) || !await bcrypt.compare(password, member.portal.passwordHash)) {
+    addresses.miss(req.ip);
+    accounts.miss(key);
+    return res.status(401).json({ error: 'Invalid member credentials' });
+  }
+  if (!validPassword(newPassword) || password === newPassword) return res.status(400).json({ error: 'Choose a new password' });
+  const changed = await prisma.memberLogin.updateMany({
+    where: { memberId: member.id, gymId: gym.id, passwordHash: member.portal.passwordHash },
+    data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+  });
+  if (!changed.count) return res.status(409).json({ error: 'Credentials changed' });
+  accounts.clear(key);
+  return res.sendStatus(204);
+}
+
 async function signIn(req, res) {
-  const gym = String(req.body?.gymCode || '').trim().toLowerCase();
+  const gym = await resolveGym(req.body?.gymCode);
   const memberCode = String(req.body?.memberCode || '').trim().toUpperCase();
   const pin = String(req.body?.pin || '').trim();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = req.body?.password;
-  const bcrypt = require('bcryptjs');
-  const key = gym + ':' + (memberCode || email);
+  const key = gym?.id + ':' + (memberCode || email);
   const wait = addresses.lockedFor(req.ip) || accounts.lockedFor(key);
   if (wait) return refuseTooMany(res, wait);
-  const valid = /^[a-z0-9-]{2,40}$/.test(gym);
-  const where = { gym: { code: gym, lockedAt: null }, recycledAt: null, disabledAt: null, status: { not: 'deactivated' } };
+  const valid = Boolean(gym);
+  const where = { ...eligible, gymId: gym?.id };
   const select = {
     ...fields, email: true, portal: { select: { passwordHash: true } },
     payments: { orderBy: { createdAt: 'desc' }, select: { createdAt: true, method: true, amount: true, type: true } },
     progressLogs: { where: { kind: { in: ['measure','session'] } }, orderBy: { date: 'desc' }, select: { date: true, weight: true, waist: true, bodyFat: true, durationMin: true } },
   };
   let m;
-  if (valid && /^GEM-[0-9]+$/.test(memberCode) && /^[0-9]{4,6}$/.test(pin)) {
-    m = await prisma.member.findFirst({ where: { ...where, memberCode, accessCode: pin }, select });
+  const setupByEmail = !memberCode && email && req.body?.newPassword !== undefined;
+  if (valid && (/^GEM-[0-9]+$/.test(memberCode) || setupByEmail) && /^[0-9]{4,6}$/.test(pin)) {
+    const identity = setupByEmail ? { email: { equals: email, mode: 'insensitive' } } : { memberCode };
+    m = await prisma.member.findFirst({ where: { ...where, ...identity, accessCode: pin }, select });
     if (m && req.body.newPassword !== undefined) {
       const next = req.body.newPassword;
-      if (m.portal || !email || email !== m.email?.trim().toLowerCase() || typeof next !== 'string' || next.length < 8 || Buffer.byteLength(next) > 72) {
+      if (m.portal || !email || email !== m.email?.trim().toLowerCase() || !validPassword(next)) {
         return res.status(400).json({ error: 'Check your registered email and password length.' });
       }
       try {
@@ -69,7 +132,7 @@ async function signIn(req, res) {
         return res.status(409).json({ error: 'Account unavailable' });
       }
     }
-  } else if (valid && email && typeof password === 'string' && Buffer.byteLength(password) <= 72) {
+  } else if (valid && !memberCode && email && typeof password === 'string' && Buffer.byteLength(password) <= 72) {
     m = await prisma.member.findFirst({ where: { ...where, portal: { email }, email: { equals: email, mode: 'insensitive' } }, select });
     if (!m?.portal || !await bcrypt.compare(password, m.portal.passwordHash)) m = null;
   }
@@ -83,7 +146,7 @@ async function signIn(req, res) {
     where: { memberId: m.id, gymId: m.gymId, isPrivate: false }, orderBy: { date: 'desc' },
     select: { title: true, date: true, time: true, location: true },
   });
-  return profile(res, m, { canRegister: Boolean(m.email && !m.portal), currency: m.gym.currency, schedule, payments: m.payments, progress: m.progressLogs });
+  return profile(res, m, { canRegister: Boolean(m.email && !m.portal), hasPassword: Boolean(m.portal), currency: m.gym.currency, schedule, payments: m.payments, progress: m.progressLogs });
 }
 
 async function manage(req, res) {
@@ -97,4 +160,4 @@ async function manage(req, res) {
   return profile(res, m);
 }
 
-module.exports = { cardOwner, signIn, manage };
+module.exports = { cardOwner, signIn, manage, lookup, changePassword };

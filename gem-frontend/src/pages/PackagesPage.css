@@ -1,0 +1,39 @@
+.package-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@container (max-width: 1040px) {
+  .package-table table, .package-table tbody { display: block; }
+  .package-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .package-table tbody tr {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr minmax(max-content, 1fr);
+    padding: 16px 20px;
+    gap: 16px;
+  }
+  .package-table tbody td {
+    padding: 0 !important;
+    min-width: 0;
+  }
+  .package-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 6px;
+    font: 600 10px 'DM Sans', sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: normal;
+  }
+  .package-table td:last-child { justify-self: end; text-align: right; }
+}
+@container (max-width: 590px) {
+  .package-table tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

@@ -6,6 +6,8 @@ const { authenticate } = require('../middleware/auth.middleware');
 const { only, OWNER, DESK, MANAGEMENT } = require('../middleware/access');
 
 const cards = require('../controllers/memberCard.controller');
+router.post('/card/lookup', cards.lookup);
+router.post('/card/change-password', cards.changePassword);
 router.post('/card/sign-in', cards.signIn);
 router.use(authenticate);
 const recycle = require('../controllers/recycle.controller');

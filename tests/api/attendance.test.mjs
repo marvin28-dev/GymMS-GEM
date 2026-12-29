@@ -177,3 +177,26 @@ it('sets an optional password only with a valid member PIN and matching email', 
   expect(login.body.portal).toBeUndefined();
   expect((await signIn({ password: 'incorrect' })).status).toBe(401);
 });
+
+it('binds email setup, login and password changes to the gym in the member link', async () => {
+  const email = 'twogyms@example.test';
+  const second = await registerGym(api);
+  const a = await addMember(api, gym.token, { email, accessCode: '45671' });
+  await addMember(api, second.token, { email, accessCode: '45672' });
+  const post = (action, data, owner = gym) => api.post('/api/members/card/' + action, { gymCode: 'g_' + owner.user.gymId, ...data });
+  expect((await post('lookup', {})).body.key).toBe('g_' + gym.user.gymId);
+  expect((await post('lookup', { email })).body).toEqual({ hasPassword: false });
+  const password = 'First-member-password';
+  const newPassword = 'Next-member-password';
+  expect((await post('sign-in', { email, pin: '45672', newPassword: password })).status).toBe(401);
+  expect((await post('sign-in', { email, pin: '45671', newPassword: password })).body.memberCode).toBe(a.memberCode);
+  expect((await post('lookup', { email })).body).toEqual({ hasPassword: true });
+  expect((await post('lookup', { email }, second)).body).toEqual({ hasPassword: false });
+  expect((await post('sign-in', { email, password }, second)).status).toBe(401);
+  const change = { memberCode: a.memberCode, password, newPassword };
+  expect((await post('change-password', change, second)).status).toBe(401);
+  expect((await post('change-password', { ...change, password: 'incorrect' })).status).toBe(401);
+  expect((await post('change-password', change)).status).toBe(204);
+  expect((await post('sign-in', { email, password })).status).toBe(401);
+  expect((await post('sign-in', { email, password: newPassword })).body.memberCode).toBe(a.memberCode);
+});

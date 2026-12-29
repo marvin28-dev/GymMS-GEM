@@ -8,6 +8,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import FAB from '../components/FAB';
 import { useLanguage } from '../contexts/LanguageContext';
 import Modal from '../components/ui/Modal';
+import './PackagesPage.css';
 import { DEFAULT_ACCESS_TYPES, FULL_ACCESS, isFullAccess, ownAccessTypes, accessOptions, accessText } from '../utils/accessTypes';
 import { useGymSettings } from '../hooks/useGymSettings';
 import ManagerAuthModal from '../components/ui/ManagerAuthModal';
@@ -23,7 +24,7 @@ import { isActiveMember } from '../utils/attention';
 import { SkeletonCards, SkeletonTableRows } from '../components/Skeleton';
 
 
-const cardStyle = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, boxShadow: 'var(--shadow-card)' };
+const cardStyle = { minWidth: 0, containerType: "inline-size", background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, boxShadow: 'var(--shadow-card)' };
 const primaryBtn = { background: 'linear-gradient(135deg, #c9a96e, #b08d4a)', color: '#0a0a0f', border: 'none', borderRadius: 6, fontSize: 12, fontWeight: 600, padding: '8px 16px', cursor: 'pointer', fontFamily: 'DM Sans', display: 'inline-flex', alignItems: 'center', gap: 6 };
 const secondaryBtn = { background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)', borderRadius: 6, fontSize: 12, fontWeight: 600, padding: '8px 16px', cursor: 'pointer', fontFamily: 'DM Sans' };
 const inputStyle = { width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '9px 14px', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'DM Sans', outline: 'none' };
@@ -532,7 +533,7 @@ export default function PackagesPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'Manrope', overflowWrap: 'anywhere' }}>
-                      {pkg.name}
+                      {pkg.name} {pkg.code && <small> · {pkg.code}</small>}
                     </div>
                     {pkg.description && (
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'DM Sans', marginTop: 2, overflowWrap: 'anywhere' }}>
@@ -552,6 +553,8 @@ export default function PackagesPage() {
                   <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-gold)', fontFamily: 'JetBrains Mono, monospace' }}>
                     {formatMoney(pkg.price)}
                   </span>
+                  <StatusBadge status={pkg.status} />
+                  {pkg.isVisitor && Number(pkg.sessions) > 0 && <span>{formatMoney(Math.ceil(pkg.price / Number(pkg.sessions)))} / session</span>}
                   {pkg.duration && <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{durationText(pkg.duration, t)}</span>}
                   <span>{sessionsText(pkg.sessions, t)}</span>
                   {pkg.isVisitor && !pkg.duration && pkg.durationDays && <span>{durationText(pkg.durationDays + ' Days', t)}</span>}
@@ -620,7 +623,7 @@ export default function PackagesPage() {
           <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('packages.memberPackages')}{!loading && ` (${packages.filter(p => !p.isVisitor).length})`}</span>
           </div>
-          <div className="gem-table-scroll"><table style={{ minWidth: 780, width: '100%', borderCollapse: 'collapse' }}>
+          <div className="package-table"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.01)' }}>
                 {[t('packages.packageName'), t('packages.code'), t('packages.duration'), t('packages.price'), t('packages.sessions'), t('packages.access'), t('common.status'), t('common.actions')].map(h => (
@@ -633,14 +636,14 @@ export default function PackagesPage() {
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.name}</div></td>
-                  <td style={{ ...td, fontSize: 11, fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-muted)' }}>{pkg.code}</td>
-                  <td style={{ ...td, fontSize: 13, color: 'var(--text-secondary)' }}>{durationText(pkg.duration, t)}</td>
-                  <td style={{ ...td, fontSize: 14, fontWeight: 700, fontFamily: 'Manrope, sans-serif', color: 'var(--accent-gold)' }}>{formatMoney(pkg.price)}</td>
-                  <td style={{ ...td, fontSize: 13, color: 'var(--text-secondary)' }}>{sessionsText(pkg.sessions, t)}</td>
-                  <td style={{ ...td, fontSize: 12, color: 'var(--text-secondary)' }}>{accessText(pkg.access, t)}</td>
-                  <td style={td}><StatusBadge status={pkg.status} /></td>
-                  <td style={td}>
+                  <td data-label={t('packages.packageName')} style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.name}</div></td>
+                  <td data-label={t('packages.code')} style={{ ...td, fontSize: 11, fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-muted)' }}>{pkg.code}</td>
+                  <td data-label={t('packages.duration')} style={{ ...td, fontSize: 13, color: 'var(--text-secondary)' }}>{durationText(pkg.duration, t)}</td>
+                  <td data-label={t('packages.price')} style={{ ...td, fontSize: 14, whiteSpace: 'nowrap', fontWeight: 700, fontFamily: 'Manrope, sans-serif', color: 'var(--accent-gold)' }}>{formatMoney(pkg.price)}</td>
+                  <td data-label={t('packages.sessions')} style={{ ...td, fontSize: 13, color: 'var(--text-secondary)' }}>{sessionsText(pkg.sessions, t)}</td>
+                  <td data-label={t('packages.access')} style={{ ...td, fontSize: 12, color: 'var(--text-secondary)' }}>{accessText(pkg.access, t)}</td>
+                  <td data-label={t('common.status')} style={td}><StatusBadge status={pkg.status} /></td>
+                  <td data-label={t('common.actions')} style={td}>
                     <RowMenu title={t('common.actions')} items={[
                       { label: t('common.view'), icon: <Eye size={15} />, onClick: () => setProfilePkg(pkg) },
                       { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => editPackage(pkg), hidden: !canPrice },
@@ -660,7 +663,7 @@ export default function PackagesPage() {
           <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('packages.visitorBundles')}{!loading && ` (${vPkgs.length})`}</span>
           </div>
-          <div className="gem-table-scroll"><table style={{ minWidth: 780, width: '100%', borderCollapse: 'collapse' }}>
+          <div className="package-table"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.01)' }}>
                 {[t('packages.bundle'), t('packages.sessions'), t('packages.pricePerSessionHeader'), t('packages.totalPrice'), t('common.status'), t('common.actions')].map(h => (
@@ -673,16 +676,16 @@ export default function PackagesPage() {
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div><div>{durationText(pkg.duration, t)}</div>{pkg.access && <small>{accessText(pkg.access, t)}</small>}</td>
-                  <td style={td}>
+                  <td data-label={t('packages.bundle')} style={td}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{pkg.label}</div><div>{durationText(pkg.duration, t)}</div>{pkg.access && <small>{accessText(pkg.access, t)}</small>}</td>
+                  <td data-label={t('packages.sessions')} style={td}>
                     <span style={{ background: 'var(--accent-blue-dim)', color: 'var(--accent-blue)', borderRadius: 6, padding: '2px 10px', fontSize: 12, fontWeight: 600 }}>
                       {t(pkg.sessions === 1 ? 'packages.nSession' : 'packages.nSessions', { n: pkg.sessions })}
                     </span>
                   </td>
-                  <td style={{ ...td, fontSize: 13, color: 'var(--text-secondary)' }}>{formatMoney(pkg.pricePerSession)} / session</td>
-                  <td style={{ ...td, fontSize: 14, fontWeight: 700, fontFamily: 'Manrope, sans-serif', color: 'var(--accent-gold)' }}>{formatMoney(pkg.totalPrice)}</td>
-                  <td style={td}><StatusBadge status={pkg.status} /></td>
-                  <td style={td}>
+                  <td data-label={t('packages.pricePerSessionHeader')} style={{ ...td, fontSize: 13, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{formatMoney(pkg.pricePerSession)} / session</td>
+                  <td data-label={t('packages.totalPrice')} style={{ ...td, fontSize: 14, whiteSpace: 'nowrap', fontWeight: 700, fontFamily: 'Manrope, sans-serif', color: 'var(--accent-gold)' }}>{formatMoney(pkg.totalPrice)}</td>
+                  <td data-label={t('common.status')} style={td}><StatusBadge status={pkg.status} /></td>
+                  <td data-label={t('common.actions')} style={td}>
                     <RowMenu title={t('common.actions')} items={[
                       { label: t('common.view'), icon: <Eye size={15} />, onClick: () => setProfilePkg(packages.find(p => p.id === pkg.id) || pkg) },
                       { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => openEditV(pkg), hidden: !canPrice },

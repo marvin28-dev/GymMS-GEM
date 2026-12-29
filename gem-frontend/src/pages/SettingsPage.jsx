@@ -12,6 +12,7 @@ import { getCurrencySymbol, CURRENCY_SYMBOLS, getCurrencyCode, formatMoney } fro
 import { notifyDataChanged } from '../utils/events';
 import ManagerAuthModal from '../components/ui/ManagerAuthModal';
 import RowMenu from '../components/ui/RowMenu';
+import RecycleBin from '../components/RecycleBin';
 import ActivityLog from './LogsPage';
 import GemBilling from '../components/GemBilling';
 import { useSetupStatus, setSetupStatus } from '../hooks/useSetupStatus';
@@ -58,6 +59,7 @@ const SECTIONS = [
   { id: 'billing' },
   // The gym's activity log. Settings is the owner's alone, like the log itself.
   { id: 'logs' },
+  { id: 'recycle' },
 ];
 
 const SETUP_VISITED_KEY = 'gem_settings_visited';
@@ -633,6 +635,7 @@ export default function SettingsPage() {
     packages: t('settings.packageSettings'),
     notifications: t('settings.notificationPreferences'),
     billing: t('settings.gemBilling'),
+    recycle: t('bin.title'),
     logs: t('settings.activityLog'),
   };
 
@@ -1237,6 +1240,7 @@ export default function SettingsPage() {
 
       {activeSection === 'billing' && <GemBilling />}
       {activeSection === 'logs' && <ActivityLog />}
+      {activeSection === 'recycle' && <RecycleBin />}
     </>
   );
 

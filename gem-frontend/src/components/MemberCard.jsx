@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, Link } from 'react-router-dom';
-import axios from 'axios';
+import { useParams, useNavigate } from 'react-router-dom';
+import MemberLogin from './MemberLogin';
+import { postCard } from '../services/memberCard.service';
+import { downloadMemberCard } from '../utils/downloadMemberCard';
 import api from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import translations from '../i18n/translations';
@@ -10,22 +12,23 @@ import { accessText } from '../utils/accessTypes';
 const button = { padding: '10px 14px', background: 'linear-gradient(135deg,#c9a96e,#b08d4a)', color: '#101016', border: 0, borderRadius: 9, fontWeight: 600, cursor: 'pointer' };
 const field = { width: '100%', padding: 12, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 9, boxSizing: 'border-box' };
 
-export function MemberCard({ id }) {
-  const { gymCode } = useParams();
+export function MemberCard({ id, gym }) {
+  const gymCode = gym?.key;
   const { t } = useLanguage();
-  const [emailMode, setEmailMode] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [card, setCard] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function load(form, replace = false) {
     if (busy || (replace && !window.confirm(t('card.confirm')))) return;
     setBusy(true);
+    setChanged(false);
     setError('');
     try {
       const path = '/members/' + id + '/card';
       const { data } = id
         ? await (replace ? api.post(path + '/replace') : api.get(path))
-        : await axios.post(api.defaults.baseURL + '/members/card/sign-in', { gymCode, ...form });
+        : await postCard('sign-in', { gymCode, ...form });
       const QRCode = await import('qrcode');
       const image = await QRCode.toDataURL(data.qr, { width: 512, margin: 4 });
       setCard({ ...data, image });
@@ -35,17 +38,34 @@ export function MemberCard({ id }) {
     } finally { setBusy(false); }
   }
 
+  async function changePassword(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      await postCard('change-password', { gymCode, memberCode: card.memberCode, ...values });
+      setCard(null);
+      setChanged(true);
+    } catch (err) {
+      setError(err.response?.status === 429 ? words.card.wait : words.memberAccess.refused);
+    } finally { setBusy(false); }
+  }
+
   const words = translations[card?.language || 'en'];
-  const face = card && (
+  const face = permanent => (
     <div lang={card.language} style={{ background: 'white', color: '#16161f', padding: '3mm', width: '85mm', maxWidth: '100%', minHeight: '54mm', boxSizing: 'border-box', display: 'flex', alignItems: 'center', border: '1px solid #ddd', borderRadius: 12, margin: 'auto' }}>
       <div style={{ flex: 1, overflowWrap: 'anywhere', fontSize: 12 }}>
         {card.photo && <img src={card.photo} alt="" style={{ display: "block", width: 58, height: 58, objectFit: "cover", borderRadius: 8, margin: "auto" }} />}
         <strong>{card.gym}</strong>
         <div style={{ fontFamily: 'Manrope', fontWeight: 800, margin: '10px 0', fontSize: 15 }}>{card.name}</div>
         <code>{card.memberCode}</code>
+        {!permanent && <>
         <div>{card.package?.name}</div>
         <div>{accessText(card.package?.access, () => words.packages.fullAccess)}</div>
         {card.endDate && <div>{new Date(card.endDate).toLocaleDateString(card.language, { timeZone: 'UTC' })}</div>}
+        </>}
       </div>
       <img width="160" style={{ width: '50%' }} src={card.image} alt="QR" />
     </div>
@@ -53,23 +73,25 @@ export function MemberCard({ id }) {
   return <div style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
     {!card && (id
       ? <button type="button" style={button} disabled={busy} onClick={() => load()}>{t('card.title')}</button>
-      : <form style={{ display: 'grid', gap: 16 }} onSubmit={e => { e.preventDefault(); load(Object.fromEntries(new FormData(e.currentTarget))); }}>
-          <h2>{t('card.login')}</h2>
-          <button type="button" style={button} onClick={() => setEmailMode(!emailMode)}>{emailMode ? t("card.id") : "Email"}</button>
-          {emailMode ? <><label>Email<input required type="email" name="email" autoComplete="username" style={field} /></label><label>{t("portal.password")}<input name="password" type="password" required autoComplete="current-password" style={field} /></label></> : <><label>{t('card.id')}<input name="memberCode" required autoComplete="username" placeholder="GEM-0001" style={field} /></label>
-          <label>{t('card.pin')}<input name="pin" required type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} style={field} /></label></>}
-          <button style={button} disabled={busy}>{t('auth.loginSignInBtn')}</button>
-          <Link style={{ color: 'var(--accent-gold)' }} to={'/' + gymCode + '/login'}>{t('common.back')}</Link>
-        </form>)}
-    {error && <div role="alert">{error}</div>}
+      : <MemberLogin {...{ gym, load, busy, error, setError, field, button }} />)}
+    {changed && <div role="status">{t('memberAccess.changed')}</div>}
+    {(id || card) && error && <div role="alert">{error}</div>}
     {card && <>
-      {face}
-      {createPortal(<div id="gem-card-print">{face}</div>, document.body)}
+      {face(false)}
+      {createPortal(<div id="gem-card-print">{face(true)}</div>, document.body)}
       <style>{`#gem-card-print {display:none} @media print {body > :not(#gem-card-print){display:none!important} #gem-card-print{display:block} body{background:white!important}}`}</style>
       <button style={button} onClick={() => window.print()}>{id ? t('card.print') : words.card.print}</button>
+      <button type="button" style={button} onClick={() => downloadMemberCard(card).catch(() => setError(words.card.failed))}>{id ? t('memberAccess.download') : words.memberAccess.download}</button>
       {id && <button style={button} disabled={busy} onClick={() => load(null, true)}>{t('card.replace')}</button>}
-      <button style={button} onClick={() => setCard(null)}>{id ? t('card.close') : words.card.logout}</button>
+      <button style={button} disabled={busy} onClick={() => { setCard(null); setError(''); }}>{id ? t('card.close') : words.card.logout}</button>
       {!id && <section style={{ display: 'grid', gap: 12, overflowWrap: 'anywhere', textAlign: 'left' }}>
+        {card.hasPassword && <details><summary>{words.memberAccess.change}</summary>
+          <form style={{ display: 'grid', gap: 10 }} onSubmit={changePassword}>
+            <label>{words.memberAccess.current}<input name="password" required type="password" autoComplete="current-password" style={field} /></label>
+            <label>{words.memberAccess.newPassword}<input name="newPassword" required type="password" autoComplete="new-password" minLength={8} style={field} /></label>
+            <button style={button} disabled={busy}>{words.memberAccess.change}</button>
+          </form>
+        </details>}
         {card.canRegister && <details><summary>{words.portal.register}</summary>
           <form style={{ display: 'grid', gap: 10 }} onSubmit={e => {
             e.preventDefault();
@@ -95,8 +117,29 @@ export function MemberCard({ id }) {
   </div>;
 }
 
+function Portal({ gymCode }) {
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const [gym, setGym] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    postCard('lookup', { gymCode }).then(({ data }) => {
+      if (!active) return;
+      if (data.key !== gymCode) navigate('/' + data.key + '/member', { replace: true });
+      else setGym(data);
+    }).catch(err => {
+      if (active) setError(err.response?.status === 429 ? 'card.wait' : 'memberAccess.unavailable');
+    });
+    return () => { active = false; };
+  }, [gymCode, navigate]);
+  if (error) return <div role="alert">{t(error)}</div>;
+  return gym ? <MemberCard gym={gym} /> : <div role="status">{t('common.loading')}</div>;
+}
+
 export default function MemberSignIn() {
-  return <main style={{ margin: '10vh auto', maxWidth: 400, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: 24 }}>
-    <MemberCard />
+  const { gymCode } = useParams();
+  return <main style={{ margin: '8vh auto', width: 'min(440px, 94vw)', boxSizing: 'border-box', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: 'clamp(16px, 5vw, 30px)' }}>
+    <Portal key={gymCode} gymCode={gymCode} />
   </main>;
 }

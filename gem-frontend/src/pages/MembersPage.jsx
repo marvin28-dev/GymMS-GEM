@@ -1,5 +1,4 @@
-﻿import RecycleBin from '../components/RecycleBin';
-import useLiveRefresh from '../hooks/useLiveRefresh';
+﻿import useLiveRefresh from '../hooks/useLiveRefresh';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { formatMoney } from '../utils/currency';
 import { packageAllowance } from '../utils/packages';
@@ -1430,7 +1429,7 @@ export default function MembersPage() {
   const [gymData, setGymData] = useState(() => cache.read('gym', {}));
   const [loading, setLoading] = useState(() => !cache.has('list'));
 
-  const [activeTab, setActiveTab]       = useState(() => (MAIN_TABS.includes(location.state?.tab) ? location.state.tab : 'All Members'));
+  const [activeTab, setActiveTab]       = useState(() => (MAIN_TABS.includes(location.state?.tab) ? location.state.tab : 'Active'));
   const [filterType, setFilterType]     = useState(() => (location.state?.tab === 'Visitors' ? 'visitor' : ''));
   const [inactiveSub, setInactiveSub]   = useState('All Inactive');
   const [searchTerm, setSearchTerm]     = useState('');
@@ -1595,7 +1594,6 @@ export default function MembersPage() {
             <h1 style={{ fontFamily: 'Manrope, sans-serif', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               {t('nav.members')}
             </h1>
-            {getRole() === 'general_manager' && <RecycleBin members={membersList} refresh={loadData} />}
             {canManage && (
               <button
                 onClick={() => setShowAddVisitor(true)}
@@ -1807,7 +1805,6 @@ export default function MembersPage() {
           <h1 style={{ fontFamily: 'Manrope, sans-serif', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
             {t('members.title')}
           </h1>
-            {getRole() === 'general_manager' && <RecycleBin members={membersList} refresh={loadData} />}
           <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             {loading ? t('common.loading') : t('members.summaryLine', { total: membersList.length, active: filterByTab(membersList, 'Active').length, expiring: membersList.filter(membershipEndsThisWeek).length })}
           </p>

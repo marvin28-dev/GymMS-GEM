@@ -1,49 +1,65 @@
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const button = { padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-subtle)', color: 'var(--accent-gold)', background: 'var(--bg-card)', cursor: 'pointer' };
 
-export default function RecycleBin({ members, refresh }) {
+async function accounts() {
+  const [bin, members] = await Promise.all([api.get('/members/recycle/list'), api.get('/members')]);
+  return { ...bin.data, current: members.data };
+}
+
+export default function RecycleBin() {
   const { t } = useLanguage();
-  const [rows, setRows] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState({ members: [], staff: [], current: [] });
+  const [tab, setTab] = useState('members');
+  const [busy, setBusy] = useState(true);
   const [search, setSearch] = useState('');
   const [error, setError] = useState(false);
-  async function load(person, action) {
-    if (busy || (action && !window.confirm(t('bin.' + action) + ' — ' + person.firstName + ' ' + person.lastName + '?'))) return;
+  useEffect(() => {
+    let active = true;
+    accounts().then(data => { if (active) setRows(data); })
+      .catch(() => { if (active) setError(true); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function change(person, action) {
+    if (busy || !window.confirm(t('bin.' + action) + ' — ' + person.firstName + ' ' + person.lastName + '?')) return;
     setBusy(true);
     setError(false);
     try {
-      if (action) {
-        await api.post('/members/recycle/' + person.id, { kind: person.role ? 'staff' : 'member', action });
-        refresh();
-      }
-      const { data } = await api.get('/members/recycle/list');
-      setRows([...data.members, ...data.staff]);
+      await api.post('/members/recycle/' + person.id, { kind: person.role ? 'staff' : 'member', action });
+      setRows(await accounts());
     } catch { setError(true); }
     finally { setBusy(false); }
   }
+
+  const query = search.trim().toLowerCase();
+  const matches = m => [m.firstName, m.lastName, m.memberCode, m.role?.replaceAll('_', ' ')]
+    .join(' ').toLowerCase().includes(query);
+  const visible = rows[tab].filter(matches);
   const render = person => <div key={person.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBlock: 12 }}>
-    <span style={{ flex: 1 }}>{person.firstName} {person.lastName} · {person.memberCode || person.role}</span>
+    <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{person.firstName} {person.lastName} · {person.memberCode || person.role?.replaceAll('_', ' ')}</span>
     {(person.recycledAt ? ['restore'] : person.disabledAt ? (person.status === 'cancelled' ? ['enable','recycle'] : ['enable']) : ['disable']).map(action =>
-      <button key={action} style={button} disabled={busy} onClick={() => load(person, action)}>{t('bin.' + action)}</button>)}
+      <button key={action} style={button} disabled={busy} onClick={() => change(person, action)}>{t('bin.' + action)}</button>)}
   </div>;
-  return <>
-    <button style={button} disabled={busy} onClick={() => load()}>{t('bin.title')}</button>
-    {error && <span role="alert">{t('card.failed')}</span>}
-    {rows && createPortal(<div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: '#0009', zIndex: 9000, display: 'grid', placeItems: 'center' }}>
-      <div style={{ background: 'var(--bg-card)', padding: 20, borderRadius: 12, width: 'min(92vw, 560px)', boxSizing: 'border-box', maxHeight: '85vh', overflowY: 'auto' }}>
-        <button style={{ ...button, float: 'right' }} onClick={() => setRows(null)} disabled={busy}>{t('card.close')}</button>
-        <h3>{t('bin.title')} ({rows.length})</h3>
-        <p>{t('bin.hint')}</p>
-        {error && <span role="alert">{t('card.failed')}</span>}
-        {rows.map(render)}
-        <hr />
-        <input style={{ ...button, width: '100%', boxSizing: 'border-box' }} placeholder={t('bin.search')} value={search} onChange={e => setSearch(e.target.value)} />
-        {members.filter(m => search.trim() ? [m.firstName, m.lastName, m.memberCode].join(' ').toLowerCase().includes(search.trim().toLowerCase()) : m.disabledAt || m.status === 'cancelled').map(render)}
-      </div>
-    </div>, document.body)}
-  </>;
+  return <section style={{ background: 'var(--bg-card)', padding: 20, borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
+    <h3>{t('bin.title')}</h3>
+    <p style={{ fontSize: 13, marginBlock: 12, color: 'var(--text-secondary)' }}>{t('bin.hint')}</p>
+    <div style={{ display: 'flex', gap: 8 }}>
+      {['members','staff'].map(key => <button key={key} aria-pressed={key === tab}
+        style={{ ...button, background: tab === key ? 'var(--accent-gold-dim)' : 'transparent' }}
+        onClick={() => { setTab(key); setSearch(''); }}>{t('nav.' + key)} ({rows[key].length})</button>)}
+    </div>
+    <input type="search" style={{ ...button, marginBlock: 14, color: 'var(--text-primary)', width: '100%', cursor: 'text', boxSizing: 'border-box' }}
+      aria-label={t('binTools.search')} placeholder={t('binTools.search')} value={search} onChange={e => setSearch(e.target.value)} />
+    {error ? <span role="alert">{t('card.failed')}</span> : busy ? t('common.loading') :
+      visible.length ? visible.map(render) : <p>{t('binTools.empty')}</p>}
+    {tab === 'members' && <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }}>
+      <h4>{t('binTools.manage')}</h4>
+      <small>{t('bin.search')}</small>
+      {rows.current.filter(m => query ? matches(m) : m.disabledAt || m.status === 'cancelled').map(render)}
+    </div>}
+  </section>;
 }
