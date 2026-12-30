@@ -1,5 +1,6 @@
 const translations = {
   en: {
+    expandCard: 'Expand card', staffPasswordRule: 'At least 8 characters with a letter and a number.',
     memberAccess: { next: 'Continue', setup: 'Enter your gym PIN to create a password for this email.', create: 'Create password', change: 'Change password', current: 'Current password', newPassword: 'New password (at least 8 characters)', changed: 'Password updated. Sign in again.', refused: 'Check your current password and choose a different new password.', unavailable: 'Gym unavailable. Check your membership link.', download: 'Download card' },
     binTools: { search: 'Search by name, ID or role', manage: 'Manage member access', empty: 'No matching accounts in the recycle bin.' },
     notices: { signup: 'New members', payment: 'Payments received', task: 'Tasks', payroll: 'Payroll', desc: 'Show in the gym notification list' },
@@ -2590,6 +2591,7 @@ const translations = {
   },
 
   fr: {
+    expandCard: 'Agrandir la carte', staffPasswordRule: 'Au moins 8 caractères avec une lettre et un chiffre.',
     memberAccess: { next: 'Continuer', setup: 'Saisissez votre code PIN pour créer un mot de passe pour cette adresse.', create: 'Créer le mot de passe', change: 'Modifier le mot de passe', current: 'Mot de passe actuel', newPassword: 'Nouveau mot de passe (8 caractères minimum)', changed: 'Mot de passe modifié. Reconnectez-vous.', refused: 'Vérifiez votre mot de passe actuel et choisissez un autre mot de passe.', unavailable: 'Salle indisponible. Vérifiez votre lien.', download: 'Télécharger la carte' },
     binTools: { search: 'Rechercher par nom, identifiant ou rôle', manage: 'Gérer les accès des membres', empty: 'Aucun compte correspondant dans la corbeille.' },
     notices: { signup: 'Nouveaux membres', payment: 'Paiements reçus', task: 'Tâches', payroll: 'Paie', desc: 'Afficher dans les notifications de la salle' },

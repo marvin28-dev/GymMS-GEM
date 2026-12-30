@@ -49,7 +49,7 @@ async function resolveGym(value) {
   if (!filter) return null;
   return prisma.gym.findFirst({
     where: { ...filter, lockedAt: null },
-    select: { id: true, name: true, location: true, city: true, country: true },
+    select: { id: true, code: true, name: true, location: true, city: true, country: true },
   });
 }
 
@@ -61,7 +61,7 @@ async function lookup(req, res) {
   const gym = await resolveGym(req.body?.gymCode);
   if (!gym) return res.status(404).json({ error: 'Gym unavailable' });
   if (req.body.email === undefined) {
-    return res.json({ key: 'g_' + gym.id, name: gym.name, location: [...new Set([gym.location, gym.city, gym.country].filter(Boolean))].join(', ') });
+    return res.json({ key: gym.code, name: gym.name, location: [...new Set([gym.location, gym.city, gym.country].filter(Boolean))].join(', ') });
   }
   const email = String(req.body.email || '').trim().toLowerCase();
   if (!email || email.length > 254) return res.status(400).json({ error: 'Invalid email' });

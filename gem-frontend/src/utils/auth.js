@@ -9,6 +9,7 @@ const ACTIVITY_KEY = 'gem_last_activity';
 
 // The shortest new password the server accepts (D-36)
 export const MIN_PASSWORD = 8;
+export const validStaffPassword = value => typeof value === 'string' && value.length >= MIN_PASSWORD && /\p{L}/u.test(value) && /[0-9]/.test(value);
 
 // Inactivity timeout - 15 minutes of no user interaction triggers the warning
 const INACTIVITY_MS = 15 * 60 * 1000;

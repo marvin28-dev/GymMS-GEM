@@ -1,3 +1,4 @@
+const { validStaffPassword, passwordRule } = require('../utils/staffPassword');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { Resend } = require('resend');
@@ -215,6 +216,7 @@ async function create(req, res) {
   // People live in the gym's own country; the forms show it but never change it
   const homeGym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { country: true } });
 
+  if (body.password && !validStaffPassword(body.password)) return res.status(400).json({ error: passwordRule, field: 'password' });
   // Only the fields an employee is made of are taken from the request. Which
   // gym, the password, the 4-digit code and any reset link are set here: the
   // whole request body used to go to the database, reset token included.
@@ -427,7 +429,14 @@ async function update(req, res) {
   if (emergencyContact !== undefined) data.emergencyContact = emergencyContact;
   if (emergencyPhone !== undefined) data.emergencyPhone = emergencyPhone;
   if (role) data.role = normalizeRole(role);
-  if (password) { data.passwordHash = await bcrypt.hash(password, 10); data.mustSetPassword = false; }
+  if (password) {
+    if (!validStaffPassword(password)) return res.status(400).json({ error: passwordRule, field: 'password' });
+    data.passwordHash = await bcrypt.hash(password, 10);
+    data.mustSetPassword = false;
+    data.sessionVersion = { increment: 1 };
+    data.resetToken = null;
+    data.resetTokenExpiry = null;
+  }
 
   // Deactivation clears the access code, so reactivating has to issue a fresh one
   if (isActive === true && existing.isActive === false && !existing.accessCode) {

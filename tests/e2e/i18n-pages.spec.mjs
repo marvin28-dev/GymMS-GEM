@@ -59,7 +59,7 @@ test('in French, the new-password form explains a refusal in French', async ({ p
   await page.getByPlaceholder('Au moins 8 caractères').fill('abc');
   await page.getByPlaceholder('Répétez votre mot de passe').fill('abd');
   await page.getByRole('button', { name: 'Définir le nouveau mot de passe' }).click();
-  await expect(page.getByText('Utilisez au moins 8 caractères.')).toBeVisible();
+  await expect(page.getByText('Au moins 8 caractères avec une lettre et un chiffre.')).toBeVisible();
   await expect(page.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
 });
 

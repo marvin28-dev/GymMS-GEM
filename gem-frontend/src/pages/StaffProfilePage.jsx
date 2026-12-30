@@ -18,7 +18,7 @@ import { languageName, showInLanguage } from '../utils/language';
 import GemSelect from '../components/ui/GemSelect';
 import { getOne as getStaffMember, getCode as getStaffCode, regenerateCode as regenerateStaffCode, update as updateStaff, addNote as addStaffNote, resendInvite as resendStaffInvite } from '../services/staff.service';
 import { uploadPhoto } from '../services/upload.service';
-import { getAuth, getRole, clearAuth, MIN_PASSWORD, updateSessionUser } from '../utils/auth';
+import { getAuth, getRole, clearAuth, validStaffPassword, updateSessionUser } from '../utils/auth';
 import { jobOf, departmentOfRole, assigneeName } from '../utils/departments';
 import { getAll as getTasks, update as updateTask } from '../services/tasks.service';
 import { getAll as getCalendar } from '../services/calendar.service';
@@ -1180,7 +1180,7 @@ export default function StaffProfilePage() {
   const handleChangePassword = async () => {
     setPwError('');
     if (!pwForm.current || !pwForm.next) { setPwError(t('staff.pwAllRequired')); return; }
-    if (pwForm.next.length < MIN_PASSWORD) { setPwError(t('staff.pwTooShort')); return; }
+    if (!validStaffPassword(pwForm.next)) { setPwError(t('staffPasswordRule')); return; }
     if (pwForm.next !== pwForm.confirm) { setPwError(t('staff.pwMismatch')); return; }
     setPwSaving(true);
     try {
@@ -1905,7 +1905,7 @@ export default function StaffProfilePage() {
                 {showChangePw && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
                     <GemInput label={t('staff.currentPassword')} required type="password" autoComplete="new-password" value={pwForm.current} onChange={e => setPwForm(f => ({ ...f, current: e.target.value }))} />
-                    <GemInput label={t('staff.newPassword')} required type="password" autoComplete="new-password" value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} />
+                    <GemInput label={t('staff.newPassword')} required type="password" autoComplete="new-password" placeholder={t('staffPasswordRule')} value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} />
                     <GemInput label={t('staff.confirmNewPassword')} required type="password" autoComplete="new-password" value={pwForm.confirm} onChange={e => setPwForm(f => ({ ...f, confirm: e.target.value }))} />
                     {pwError && <div style={{ fontSize: 12, color: 'var(--accent-red)', fontFamily: 'DM Sans' }}>{pwError}</div>}
                     {pwSuccess && <div style={{ fontSize: 12, color: '#22c55e', fontFamily: 'DM Sans' }}>{t('staff.pwChangedSuccess')}</div>}
@@ -2743,7 +2743,7 @@ export default function StaffProfilePage() {
             {showChangePw && (
               <div style={{ padding: '0 20px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
                 <GemInput label={t('staff.currentPassword')} required type="password" autoComplete="new-password" value={pwForm.current} onChange={e => setPwForm(f => ({ ...f, current: e.target.value }))} />
-                <GemInput label={t('staff.newPassword')} required type="password" autoComplete="new-password" value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} />
+                <GemInput label={t('staff.newPassword')} required type="password" autoComplete="new-password" placeholder={t('staffPasswordRule')} value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} />
                 <GemInput label={t('staff.confirmNewPassword')} required type="password" autoComplete="new-password" value={pwForm.confirm} onChange={e => setPwForm(f => ({ ...f, confirm: e.target.value }))} />
                 {pwError && <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--accent-red)', fontFamily: 'DM Sans' }}>{pwError}</div>}
                 {pwSuccess && <div style={{ gridColumn: '1 / -1', fontSize: 12, color: '#22c55e', fontFamily: 'DM Sans' }}>{t('staff.pwChangedSuccess')}</div>}

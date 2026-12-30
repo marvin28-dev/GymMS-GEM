@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Lock, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import { resetPassword, verifyResetToken } from '../services/auth.service';
-import { MIN_PASSWORD } from '../utils/auth';
+import { validStaffPassword } from '../utils/auth';
 import { useLanguage } from '../contexts/LanguageContext';
 import GemMark from '../components/ui/GemMark';
 
@@ -83,7 +83,7 @@ export default function ResetPasswordPage() {
 
   function validate() {
     const e = {};
-    if (!password || password.length < MIN_PASSWORD) e.password = t('auth.pwTooShort');
+    if (!password || !validStaffPassword(password)) e.password = t('staffPasswordRule');
     if (password !== confirm) e.confirm = t('auth.pwMismatch');
     return e;
   }
@@ -216,7 +216,7 @@ export default function ResetPasswordPage() {
                     id="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder={t('resetPassword.passwordPh')}
+                    placeholder={t('staffPasswordRule')}
                     error={errors.password}
                   />
                 </Field>

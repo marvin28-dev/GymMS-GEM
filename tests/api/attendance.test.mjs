@@ -184,7 +184,7 @@ it('binds email setup, login and password changes to the gym in the member link'
   const a = await addMember(api, gym.token, { email, accessCode: '45671' });
   await addMember(api, second.token, { email, accessCode: '45672' });
   const post = (action, data, owner = gym) => api.post('/api/members/card/' + action, { gymCode: 'g_' + owner.user.gymId, ...data });
-  expect((await post('lookup', {})).body.key).toBe('g_' + gym.user.gymId);
+  expect((await post('lookup', {})).body.key).toBe(gym.gymCode);
   expect((await post('lookup', { email })).body).toEqual({ hasPassword: false });
   const password = 'First-member-password';
   const newPassword = 'Next-member-password';

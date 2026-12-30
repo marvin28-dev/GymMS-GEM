@@ -4,7 +4,7 @@ import {
   Eye, EyeOff, ArrowLeft, Dumbbell, MapPin, Lock, Mail, LogIn, KeyRound,
   Users, Monitor, CreditCard, BarChart3, Users2, Sparkles, ChevronRight,
 } from 'lucide-react';
-import { setAuth, isAuthed, setDemoMode, getHomeRoute, MIN_PASSWORD } from '../utils/auth';
+import { setAuth, isAuthed, setDemoMode, getHomeRoute, validStaffPassword } from '../utils/auth';
 import { login as loginApi, loginStatus, setFirstPassword } from '../services/auth.service';
 import { getGymByCode } from '../services/gym.service';
 import LangToggle from '../components/LangToggle';
@@ -105,7 +105,7 @@ export default function GymLoginPage() {
     const e = {};
     if (!form.email.trim()) e.email = t('auth.loginErrorEmail');
     if (!/^\d{4}$/.test(setupCode)) e.setupCode = t('auth.codeFourDigits');
-    if ((form.password || '').length < MIN_PASSWORD) e.password = t('auth.pwTooShort');
+    if (!validStaffPassword(form.password)) e.password = t('staffPasswordRule');
     else if (form.password !== password2) e.password2 = t('auth.pwMismatch');
     if (Object.keys(e).length) { setErrors(e); return; }
     setLoading(true);
@@ -513,6 +513,7 @@ export default function GymLoginPage() {
             {step !== 'email' && (<div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
                 <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{setupMode ? t('auth.createPassword') : t('auth.loginPasswordLabel')} *</label>
+                {setupMode && <small style={{ color: 'var(--text-secondary)' }}>{t('staffPasswordRule')}</small>}
                 {!setupMode && <button type="button" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontSize: 12, color: gym.color, cursor: 'pointer', fontWeight: 500 }} onClick={() => nav('/forgot-password', { state: { gymCode } })}>{t('auth.loginForgot')}</button>}
               </div>
               <div style={{ position: 'relative' }}>

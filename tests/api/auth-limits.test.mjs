@@ -37,9 +37,18 @@ describe('the manager code check', () => {
 });
 
 describe('signing in', () => {
-  it('stops an account after 10 wrong passwords, even for the right one', async () => {
+  it('requires both a letter and a number for new passwords', async () => {
     const gym = await registerGym(api);
-    for (let i = 0; i < 10; i++) {
+    for (const newPassword of ['abcdefgh', '12345678', 'short1']) {
+      const result = await api.post('/api/auth/change-password', { currentPassword: OWNER_PASSWORD, newPassword }, { token: gym.token });
+      expect(result.status).toBe(400);
+      expect(result.body.error).toMatch(/letter and a number/);
+    }
+  });
+
+  it('stops an account after 5 wrong passwords, even for the right one', async () => {
+    const gym = await registerGym(api);
+    for (let i = 0; i < 5; i++) {
       expect((await api.post('/api/auth/login', { gymCode: gym.gymCode, email: gym.email, password: `wrong-${i}` })).status).toBe(401);
     }
     const locked = await api.post('/api/auth/login', { gymCode: gym.gymCode, email: gym.email, password: OWNER_PASSWORD });

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
+import Modal from './ui/Modal';
 import MemberLogin from './MemberLogin';
 import { postCard } from '../services/memberCard.service';
 import { downloadMemberCard } from '../utils/downloadMemberCard';
@@ -15,14 +16,17 @@ const field = { width: '100%', padding: 12, background: 'var(--bg-elevated)', co
 export function MemberCard({ id, gym }) {
   const gymCode = gym?.key;
   const { t } = useLanguage();
-  const [changed, setChanged] = useState(false);
+  const [changed, setChanged] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
   const [card, setCard] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function load(form, replace = false) {
     if (busy || (replace && !window.confirm(t('card.confirm')))) return;
     setBusy(true);
-    setChanged(false);
+    setChanged('');
+    setPasswordError('');
     setError('');
     try {
       const path = '/members/' + id + '/card';
@@ -43,13 +47,16 @@ export function MemberCard({ id, gym }) {
     if (busy) return;
     setBusy(true);
     setError('');
+    setPasswordError('');
     const values = Object.fromEntries(new FormData(e.currentTarget));
     try {
       await postCard('change-password', { gymCode, memberCode: card.memberCode, ...values });
       setCard(null);
-      setChanged(true);
+      setExpanded(false);
+      setChanged(words.memberAccess.changed);
+      window.scrollTo(0, 0);
     } catch (err) {
-      setError(err.response?.status === 429 ? words.card.wait : words.memberAccess.refused);
+      setPasswordError(err.response?.status === 429 ? words.card.wait : words.memberAccess.refused);
     } finally { setBusy(false); }
   }
 
@@ -71,13 +78,20 @@ export function MemberCard({ id, gym }) {
     </div>
   );
   return <div style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
+    {changed && <div role="status" style={{ padding: 14, borderRadius: 10, background: 'var(--accent-gold-dim)', color: 'var(--accent-gold)', fontWeight: 700 }}>{changed}</div>}
     {!card && (id
       ? <button type="button" style={button} disabled={busy} onClick={() => load()}>{t('card.title')}</button>
       : <MemberLogin {...{ gym, load, busy, error, setError, field, button }} />)}
-    {changed && <div role="status">{t('memberAccess.changed')}</div>}
     {(id || card) && error && <div role="alert">{error}</div>}
     {card && <>
       {face(false)}
+      <button type="button" style={button} onClick={() => setExpanded(true)}>{id ? t('expandCard') : words.expandCard}</button>
+      <Modal open={expanded} onClose={() => setExpanded(false)} title={card.gym} maxWidth={560}>
+        <div style={{ textAlign: 'center' }}>
+          <img src={card.image} alt="QR" style={{ display: 'block', width: '100%', maxWidth: '65vh', margin: 'auto' }} />
+          <strong>{card.name}</strong> · <code>{card.memberCode}</code>
+        </div>
+      </Modal>
       {createPortal(<div id="gem-card-print">{face(true)}</div>, document.body)}
       <style>{`#gem-card-print {display:none} @media print {body > :not(#gem-card-print){display:none!important} #gem-card-print{display:block} body{background:white!important}}`}</style>
       <button style={button} onClick={() => window.print()}>{id ? t('card.print') : words.card.print}</button>
@@ -89,6 +103,7 @@ export function MemberCard({ id, gym }) {
           <form style={{ display: 'grid', gap: 10 }} onSubmit={changePassword}>
             <label>{words.memberAccess.current}<input name="password" required type="password" autoComplete="current-password" style={field} /></label>
             <label>{words.memberAccess.newPassword}<input name="newPassword" required type="password" autoComplete="new-password" minLength={8} style={field} /></label>
+            {passwordError && <div role="alert" style={{ color: 'var(--accent-red)' }}>{passwordError}</div>}
             <button style={button} disabled={busy}>{words.memberAccess.change}</button>
           </form>
         </details>}

@@ -15,6 +15,12 @@ test('a member signs in and the desk reads the displayed QR through a simulated 
   await page.locator('[name=pin]').fill('62431');
   await page.locator('form button:not([type=button])').click();
   await expect(page.getByRole('button', { name: 'Imprimer la carte' })).toBeVisible();
+  await page.getByRole('button', { name: 'Agrandir la carte' }).click();
+  const large = page.getByRole('dialog').getByRole('img', { name: 'QR' });
+  await expect(large).toBeVisible();
+  expect((await large.boundingBox()).width).toBeGreaterThan(180);
+  await page.keyboard.press('Escape');
+  await expect(large).toHaveCount(0);
   const src = await page.getByRole('img', { name: 'QR' }).getAttribute('src');
   await page.getByRole('button', { name: 'Se d\u00e9connecter' }).click();
   await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
@@ -119,7 +125,7 @@ test('phone member portal shows the card first and supports optional email sign-
   await page.locator('form button:not([type=button])').click();
   await expect(page.getByRole('img', { name: 'QR' })).toBeVisible();
   await expect(page.locator('summary')).toHaveCount(4);
-  await expect(page).toHaveURL(new RegExp('/g_' + owner.user.gymId + '/member$'));
+  await expect(page).toHaveURL(new RegExp('/' + owner.gymCode + '/member$'));
   await expect(page.locator('#gem-card-print')).not.toContainText('2035');
   await expect(page.locator('#gem-card-print')).toContainText(member.memberCode);
   const download = page.waitForEvent('download');
@@ -130,5 +136,7 @@ test('phone member portal shows the card first and supports optional email sign-
   await page.locator('[name=newPassword]').fill('Sample-changed-2026');
   await page.locator('form').getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByRole('status')).toContainText('Sign in again');
+  await expect(page.locator('[name=memberCode]')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -7,7 +7,7 @@ import {
   ShieldCheck, Zap, RefreshCw, CreditCard, Monitor, BarChart3, ChevronDown, PlayCircle, Globe,
 } from 'lucide-react';
 import { register, checkGymCode as checkGymCodeApi } from '../services/auth.service';
-import { setAuth, setPhoneFormat, MIN_PASSWORD } from '../utils/auth';
+import { setAuth, setPhoneFormat, validStaffPassword } from '../utils/auth';
 import { COUNTRIES } from '../utils/countries';
 import SupportLinks from '../components/SupportLinks';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -207,7 +207,7 @@ export default function SignUpPage() {
     if (!form.lastName.trim()) e.lastName = t('signup.errRequired');
     if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = t('signup.errEmail');
     if (!form.managerPhone.trim()) e.managerPhone = t('signup.errPhone');
-    if (form.password.length < MIN_PASSWORD) e.password = t('signup.errPasswordMin');
+    if (!validStaffPassword(form.password)) e.password = t('staffPasswordRule');
     if (form.password !== form.confirmPassword) e.confirmPassword = t('signup.errPasswordMatch');
     return e;
   }
@@ -874,7 +874,7 @@ function AccountStep({ form, set, errors, showPw, setShowPw, showConfirm, setSho
               style={{ ...inp(errors.password), paddingRight: 40 }}
               value={form.password}
               onChange={e => set('password', e.target.value)}
-              placeholder={t('signup.passwordPh')}
+              placeholder={t('staffPasswordRule')}
             />
             <button type="button" aria-label={showPw ? t('common.hidePassword') : t('common.showPassword')} onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: 2 }}>
               {showPw ? <EyeOff size={14} /> : <Eye size={14} />}

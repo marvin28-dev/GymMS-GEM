@@ -25,7 +25,7 @@ const asActor = (s) => ({ id: s.id, name: fullName(s), role: s.role });
 const MINUTE = 60 * 1000;
 // For every new password (sign-up, first password, reset, change). Passwords
 // set before the minimum rose to 8 keep working: signing in never checks it (D-36).
-const MIN_PASSWORD = 8;
+const { validStaffPassword, passwordRule } = require('../utils/staffPassword');
 
 function getResend() {
   if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY is not set');
@@ -50,7 +50,7 @@ function findGym(code, select) {
 // where there is one, per account, so one person signing in is never stopped
 // and a sweep is.
 const registrations = attemptCounter({ max: 10, windowMs: 60 * MINUTE });
-const loginMissesByAccount = attemptCounter({ max: 10, windowMs: 15 * MINUTE });
+const loginMissesByAccount = attemptCounter({ max: 5, windowMs: 15 * MINUTE });
 const loginMissesByAddress = attemptCounter({ max: 50, windowMs: 15 * MINUTE });
 const resetsByAccount = attemptCounter({ max: 5, windowMs: 60 * MINUTE });
 const resetsByAddress = attemptCounter({ max: 20, windowMs: 60 * MINUTE });
@@ -73,8 +73,8 @@ async function register(req, res) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
     return res.status(400).json({ error: 'Enter a valid email address.', field: 'email' });
   }
-  if (String(password).length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters.`, field: 'password' });
+  if (!validStaffPassword(password)) {
+    return res.status(400).json({ error: passwordRule, field: 'password' });
   }
   // A currency is a 3-letter code; anything else would break every price shown
   const named = /^[A-Za-z]{3}$/.test(String(req.body.currency || '')) ? String(req.body.currency).toUpperCase() : null;
@@ -337,7 +337,7 @@ async function setFirstPassword(req, res) {
   const code = String(req.body.code ?? '').trim();
   if (!gymCode || !email || !password) return res.status(400).json({ error: 'Gym code, email and password are required.' });
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Enter the 4-digit code your manager gave you.' });
-  if (String(password).length < MIN_PASSWORD) return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters.` });
+  if (!validStaffPassword(password)) return res.status(400).json({ error: passwordRule });
 
   const gym = await findGym(gymCode);
   if (!gym) return res.status(404).json({ error: 'Gym not found' });
@@ -545,7 +545,7 @@ async function forgotPassword(req, res) {
 async function resetPassword(req, res) {
   const { token, password } = req.body;
   if (!token || !password) return res.status(400).json({ error: 'Token and password are required' });
-  if (String(password).length < MIN_PASSWORD) return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters` });
+  if (!validStaffPassword(password)) return res.status(400).json({ error: passwordRule });
 
   const staff = await prisma.staff.findFirst({
     where: { resetToken: hashResetToken(token), resetTokenExpiry: { gt: new Date() } },
@@ -579,7 +579,7 @@ async function verifyResetToken(req, res) {
 async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
   if (!currentPassword || !newPassword) return res.status(400).json({ error: 'currentPassword and newPassword are required' });
-  if (String(newPassword).length < MIN_PASSWORD) return res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD} characters` });
+  if (!validStaffPassword(newPassword)) return res.status(400).json({ error: passwordRule });
 
   const staff = await prisma.staff.findUnique({ where: { id: req.user.id } });
   if (!staff) return res.status(404).json({ error: 'Staff not found' });
