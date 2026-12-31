@@ -35,7 +35,11 @@ export function MemberCard({ id, gym }) {
         : await postCard('sign-in', { gymCode, ...form });
       const QRCode = await import('qrcode');
       const image = await QRCode.toDataURL(data.qr, { width: 512, margin: 4 });
-      setCard({ ...data, image });
+      // Only the expanded QR has a portrait covering part of the code.
+      const expandedImage = data.photo
+        ? await QRCode.toDataURL(data.qr, { margin: 4, scale: 12, errorCorrectionLevel: 'H' })
+        : image;
+      setCard({ ...data, image, expandedImage });
     } catch (err) {
       setError(t(err.response?.status === 429 ? 'card.wait' : err.response?.status === 401 ? 'card.denied' : 'card.failed'));
       if (!form?.newPassword) setCard(null);
@@ -88,7 +92,16 @@ export function MemberCard({ id, gym }) {
       <button type="button" style={button} onClick={() => setExpanded(true)}>{id ? t('expandCard') : words.expandCard}</button>
       <Modal open={expanded} onClose={() => setExpanded(false)} title={card.gym} maxWidth={560}>
         <div style={{ textAlign: 'center' }}>
-          <img src={card.image} alt="QR" style={{ display: 'block', width: '100%', maxWidth: '65vh', margin: 'auto' }} />
+          <div style={{ position: 'relative', width: '100%', maxWidth: '65vh', margin: 'auto' }}>
+            <img src={card.expandedImage} alt="QR" style={{ display: 'block', width: '100%' }} />
+            {card.photo && <img src={card.photo} alt={card.name}
+              onError={event => { event.currentTarget.hidden = true; }}
+              style={{
+                position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+                width: '23%', height: '23%', objectFit: 'cover', borderRadius: '50%',
+                border: '3px solid white', background: 'white', boxSizing: 'border-box',
+              }} />}
+          </div>
           <strong>{card.name}</strong> · <code>{card.memberCode}</code>
         </div>
       </Modal>

@@ -1,50 +1,69 @@
 import { test, expect } from '@playwright/test';
 import { registerGym, addStaff, call, signIn } from './support/session.mjs';
 
-test('a member signs in and the desk reads the displayed QR through a simulated camera', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Uses Chromium canvas captureStream');
-  const owner = await registerGym();
-  const member = await call('POST', '/members', { token: owner.token, body: {
-    firstName: 'Awa', lastName: 'Card', city: 'Douala', region: 'Littoral', language: 'fr',
-    startDate: '2025-01-01', endDate: '2035-01-01', accessCode: '62431',
-  } });
-  await page.goto('/' + owner.gymCode + '/login');
-  await expect(page.getByRole('button', { name: 'Member sign-in' })).toHaveCount(0);
-  await page.goto('/' + owner.gymCode + '/member');
-  await page.locator('[name=memberCode]').fill(member.memberCode);
-  await page.locator('[name=pin]').fill('62431');
-  await page.locator('form button:not([type=button])').click();
-  await expect(page.getByRole('button', { name: 'Imprimer la carte' })).toBeVisible();
-  await page.getByRole('button', { name: 'Agrandir la carte' }).click();
-  const large = page.getByRole('dialog').getByRole('img', { name: 'QR' });
-  await expect(large).toBeVisible();
-  expect((await large.boundingBox()).width).toBeGreaterThan(180);
-  await page.keyboard.press('Escape');
-  await expect(large).toHaveCount(0);
-  const src = await page.getByRole('img', { name: 'QR' }).getAttribute('src');
-  await page.getByRole('button', { name: 'Se d\u00e9connecter' }).click();
-  await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
-  await signIn(page, await addStaff(owner));
-  await page.goto('/front-desk');
-  await page.evaluate(url => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 512;
-      const stream = canvas.captureStream(10);
-      const draw = () => canvas.getContext('2d').drawImage(image, 0, 0);
-      draw();
-      setInterval(draw, 100);
-      return stream;
-    };
-  }, src);
-  await page.getByRole('button', { name: 'Scan QR code' }).click();
-  await page.locator('input[name=pin]').fill('62431');
-  await page.getByRole('button', { name: 'OK', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Awa Card' })).toBeVisible();
-});
+const avatar = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#364863"/><circle cx="50" cy="35" r="22" fill="#edc78b"/><circle cx="50" cy="98" r="36" fill="#edc78b"/></svg>'
+);
+for (const photo of [null, avatar]) {
+  test('the desk scans the expanded QR ' + (photo ? 'with a centered photo' : 'without a photo and requests a PIN'), async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Uses Chromium canvas captureStream');
+    const owner = await registerGym();
+    const member = await call('POST', '/members', { token: owner.token, body: {
+      photo, firstName: 'Awa', lastName: 'Card', city: 'Douala', region: 'Littoral', language: 'fr',
+      startDate: '2025-01-01', endDate: '2035-01-01', accessCode: '62431',
+    } });
+    await page.goto('/' + owner.gymCode + '/login');
+    await expect(page.getByRole('button', { name: 'Member sign-in' })).toHaveCount(0);
+    await page.goto('/' + owner.gymCode + '/member');
+    await page.locator('[name=memberCode]').fill(member.memberCode);
+    await page.locator('[name=pin]').fill('62431');
+    await page.locator('form button:not([type=button])').click();
+    await expect(page.getByRole('button', { name: 'Imprimer la carte' })).toBeVisible();
+    await page.getByRole('button', { name: 'Agrandir la carte' }).click();
+    const large = page.getByRole('dialog').getByRole('img', { name: 'QR' });
+    await expect(large).toBeVisible();
+    expect((await large.boundingBox()).width).toBeGreaterThan(180);
+    const portrait = page.getByRole('dialog').getByRole('img', { name: 'Awa Card' });
+    if (photo) {
+      await expect(portrait).toBeVisible();
+      await portrait.evaluate(img => img.decode());
+      const qr = await large.boundingBox();
+      const face = await portrait.boundingBox();
+      expect(Math.abs(face.x + face.width / 2 - qr.x - qr.width / 2)).toBeLessThan(1);
+      expect(Math.abs(face.y + face.height / 2 - qr.y - qr.height / 2)).toBeLessThan(1);
+    } else {
+      await expect(portrait).toHaveCount(0);
+    }
+    // Capture the rendered pixels including the overlay, not just the QR source.
+    const src = 'data:image/png;base64,' + (await large.screenshot()).toString('base64');
+    await page.keyboard.press('Escape');
+    await expect(large).toHaveCount(0);
+    await page.getByRole('button', { name: 'Se d\u00e9connecter' }).click();
+    await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
+    await signIn(page, await addStaff(owner));
+    await page.goto('/front-desk');
+    await page.evaluate(url => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 512;
+        const stream = canvas.captureStream(10);
+        const draw = () => canvas.getContext('2d').drawImage(image, 0, 0, 512, 512);
+        draw();
+        setInterval(draw, 100);
+        return stream;
+      };
+    }, src);
+    await page.getByRole('button', { name: 'Scan QR code' }).click();
+    if (!photo) {
+      await page.locator('input[name=pin]').fill('62431');
+      await page.getByRole('button', { name: 'OK', exact: true }).click();
+    }
+    await expect(page.getByRole('status').filter({ hasText: 'Awa Card' })).toBeVisible();
+  });
+}
 
 test('owner edits staff language and the saved profile stays in French', async ({ page }) => {
   const owner = await registerGym();
@@ -121,6 +140,9 @@ test('phone member portal shows the card first and supports optional email sign-
   await page.getByRole('button', { name: 'Email' }).click();
   await page.locator('[name=email]').fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('[name=password]').fill('Incorrect-test-2026');
+  await page.locator('form button:not([type=button])').click();
+  await expect(page.getByRole('alert')).toHaveText('Sign-in failed. Check your details and try again.');
   await page.locator('[name=password]').fill('Sample-test-2026');
   await page.locator('form button:not([type=button])').click();
   await expect(page.getByRole('img', { name: 'QR' })).toBeVisible();
