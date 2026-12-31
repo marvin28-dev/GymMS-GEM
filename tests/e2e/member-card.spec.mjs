@@ -27,8 +27,10 @@ for (const photo of [null, avatar]) {
     if (photo) {
       await expect(portrait).toBeVisible();
       await portrait.evaluate(img => img.decode());
-      const qr = await large.boundingBox();
-      const face = await portrait.boundingBox();
+      // Measure both elements in the same frame while the dialog opens.
+      const [qr, face] = await large.evaluate((image, photo) => [
+        image.getBoundingClientRect().toJSON(), photo.getBoundingClientRect().toJSON(),
+      ], await portrait.elementHandle());
       expect(Math.abs(face.x + face.width / 2 - qr.x - qr.width / 2)).toBeLessThan(1);
       expect(Math.abs(face.y + face.height / 2 - qr.y - qr.height / 2)).toBeLessThan(1);
     } else {
@@ -154,11 +156,43 @@ test('phone member portal shows the card first and supports optional email sign-
   await page.getByRole('button', { name: 'Download card' }).click();
   expect((await download).suggestedFilename()).toBe(member.memberCode + '.png');
   await page.locator('summary').filter({ hasText: 'Change password' }).click();
-  await page.locator('[name=password]').fill('Sample-test-2026');
+  await expect(page.locator('[name=password]')).toHaveCount(0);
+  await page.locator('[name=pin]').fill('61232');
   await page.locator('[name=newPassword]').fill('Sample-changed-2026');
   await page.locator('form').getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByRole('status')).toContainText('Sign in again');
   await expect(page.locator('[name=memberCode]')).toBeVisible();
   await expect(page.getByRole('img', { name: 'QR' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('member login shows progress for ID, email lookup and password checks', async ({ page }) => {
+  const gym = await registerGym();
+  await page.goto('/' + gym.gymCode + '/member');
+  await page.locator('[name=memberCode]').fill('GEM-0001');
+  await page.locator('[name=pin]').fill('12345');
+
+  async function checkProgress(path, message, response) {
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    await page.route('**/members/card/' + path, async route => {
+      await hold;
+      await route.fulfill(response);
+    }, { times: 1 });
+    const submit = page.locator('form button');
+    await submit.click();
+    try {
+      await expect(submit).toBeDisabled();
+      await expect(page.getByRole('status')).toHaveText(message);
+    } finally { release(); }
+    await expect(submit).toBeEnabled();
+    await expect(page.getByRole('status')).toHaveCount(0);
+  }
+  const denied = { status: 401, json: { error: 'Invalid member credentials' } };
+  await checkProgress('sign-in', 'Checking your details…', denied);
+  await page.getByRole('button', { name: 'Email' }).click();
+  await page.locator('[name=email]').fill('member@example.test');
+  await checkProgress('lookup', 'Checking email…', { json: { hasPassword: true } });
+  await page.locator('[name=password]').fill('Sample-password-1');
+  await checkProgress('sign-in', 'Checking your details…', denied);
 });

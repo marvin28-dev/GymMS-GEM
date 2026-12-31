@@ -114,7 +114,7 @@ export function MemberCard({ id, gym }) {
       {!id && <section style={{ display: 'grid', gap: 12, overflowWrap: 'anywhere', textAlign: 'left' }}>
         {card.hasPassword && <details><summary>{words.memberAccess.change}</summary>
           <form style={{ display: 'grid', gap: 10 }} onSubmit={changePassword}>
-            <label>{words.memberAccess.current}<input name="password" required type="password" autoComplete="current-password" style={field} /></label>
+            <label>{words.card.pin}<input name="pin" required type="password" inputMode="numeric" pattern="[0-9]{4,6}" maxLength={6} autoComplete="off" style={field} /></label>
             <label>{words.memberAccess.newPassword}<input name="newPassword" required type="password" autoComplete="new-password" minLength={8} style={field} /></label>
             {passwordError && <div role="alert" style={{ color: 'var(--accent-red)' }}>{passwordError}</div>}
             <button style={button} disabled={busy}>{words.memberAccess.change}</button>

@@ -46,18 +46,21 @@ export default function MemberLogin({ gym, load, busy, error, setError, field, b
         <input required type="email" name="email" autoComplete="username" style={field} value={email}
           readOnly={disabled} onChange={e => { setEmail(e.target.value); setStep(initialStep); setError(''); }} />
       </label> : <label style={label}>{t('card.id')}
-        <input name="memberCode" required autoComplete="username" placeholder="GEM-0001" style={field} />
+        <input name="memberCode" readOnly={disabled} required autoComplete="username" placeholder="GEM-0001" style={field} />
       </label>}
       {byEmail && step === 'setup' && <small>{t('memberAccess.setup')}</small>}
       {(!byEmail || step === 'setup') && <label style={label}>{t('card.pin')}
-        <input name="pin" required type="password" inputMode="numeric" pattern="[0-9]{4,6}" autoComplete="off" maxLength={6} style={field} />
+        <input name="pin" readOnly={disabled} required type="password" inputMode="numeric" pattern="[0-9]{4,6}" autoComplete="off" maxLength={6} style={field} />
       </label>}
       {byEmail && !lookup && <label style={label}>{step === 'password' ? t('portal.password') : t('memberAccess.newPassword')}
-        <input key={step} name={step === 'password' ? 'password' : 'newPassword'} type="password" required minLength={8}
+        <input key={step} readOnly={disabled} name={step === 'password' ? 'password' : 'newPassword'} type="password" required minLength={8}
           autoComplete={step === 'password' ? 'current-password' : 'new-password'} style={field} />
       </label>}
       {error && <div role="alert">{error}</div>}
-      <button style={button} disabled={disabled}>{lookup ? t('memberAccess.next') : byEmail && step === 'setup' ? t('memberAccess.create') : t('auth.loginSignInBtn')}</button>
+      <button style={{ ...button, cursor: disabled ? 'wait' : 'pointer' }} disabled={disabled} aria-busy={disabled}>
+        {disabled ? <span role="status">{t(checking ? 'memberAccess.checkingEmail' : 'memberAccess.checking')}</span>
+          : lookup ? t('memberAccess.next') : byEmail && step === 'setup' ? t('memberAccess.create') : t('auth.loginSignInBtn')}
+      </button>
     </form>
   </>;
 }

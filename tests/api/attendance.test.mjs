@@ -193,9 +193,12 @@ it('binds email setup, login and password changes to the gym in the member link'
   expect((await post('lookup', { email })).body).toEqual({ hasPassword: true });
   expect((await post('lookup', { email }, second)).body).toEqual({ hasPassword: false });
   expect((await post('sign-in', { email, password }, second)).status).toBe(401);
-  const change = { memberCode: a.memberCode, password, newPassword };
+  const change = { memberCode: a.memberCode, pin: '45671', newPassword };
   expect((await post('change-password', change, second)).status).toBe(401);
-  expect((await post('change-password', { ...change, password: 'incorrect' })).status).toBe(401);
+  expect((await post('change-password', { ...change, pin: '45672' })).status).toBe(401);
+  expect((await post('change-password', { memberCode: a.memberCode, password, newPassword })).status).toBe(401);
+  expect((await post('sign-in', { email, password })).body.memberCode).toBe(a.memberCode);
+  expect((await post('change-password', { ...change, newPassword: password })).status).toBe(400);
   expect((await post('change-password', change)).status).toBe(204);
   expect((await post('sign-in', { email, password })).status).toBe(401);
   expect((await post('sign-in', { email, password: newPassword })).body.memberCode).toBe(a.memberCode);

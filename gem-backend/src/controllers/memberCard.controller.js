@@ -76,22 +76,23 @@ async function lookup(req, res) {
 const validPassword = value => typeof value === 'string' && value.length >= 8 && Buffer.byteLength(value) <= 72;
 
 async function changePassword(req, res) {
-  const { memberCode, password, newPassword } = req.body || {};
+  const { pin, newPassword } = req.body || {};
+  const memberCode = String(req.body?.memberCode || '').trim().toUpperCase();
   const gym = await resolveGym(req.body?.gymCode);
   const key = gym?.id + ':' + memberCode;
   const wait = addresses.lockedFor(req.ip) || accounts.lockedFor(key);
   if (wait) return refuseTooMany(res, wait);
-  const member = gym && typeof memberCode === 'string' && await prisma.member.findFirst({
-    where: { ...eligible, gymId: gym.id, memberCode }, select: { id: true, portal: true },
+  const member = gym && typeof pin === 'string' && /^[0-9]{4,6}$/.test(pin) && await prisma.member.findFirst({
+    where: { ...eligible, gymId: gym.id, memberCode, accessCode: pin }, select: { id: true, portal: true },
   });
-  if (!member?.portal || !validPassword(password) || !await bcrypt.compare(password, member.portal.passwordHash)) {
+  if (!member?.portal) {
     addresses.miss(req.ip);
     accounts.miss(key);
     return res.status(401).json({ error: 'Invalid member credentials' });
   }
-  if (!validPassword(newPassword) || password === newPassword) return res.status(400).json({ error: 'Choose a new password' });
+  if (!validPassword(newPassword) || await bcrypt.compare(newPassword, member.portal.passwordHash)) return res.status(400).json({ error: 'Choose a new password' });
   const changed = await prisma.memberLogin.updateMany({
-    where: { memberId: member.id, gymId: gym.id, passwordHash: member.portal.passwordHash },
+    where: { memberId: member.id, gymId: gym.id, member: { ...eligible, accessCode: pin }, passwordHash: member.portal.passwordHash },
     data: { passwordHash: await bcrypt.hash(newPassword, 12) },
   });
   if (!changed.count) return res.status(409).json({ error: 'Credentials changed' });
