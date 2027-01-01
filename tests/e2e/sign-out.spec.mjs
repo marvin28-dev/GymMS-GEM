@@ -25,7 +25,7 @@ test('signing out removes the member list the page kept', async ({ page }) => {
   await page.getByText('Sign Out', { exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(await kept()).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('gem_auth'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('gem_auth'))).toBeNull();
 });
 
 // D-3: the token went on working on the server for up to 8 hours after Sign Out

@@ -38,8 +38,10 @@ function detectCountry() {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+const gymIdentifier = value => String(value).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+
 function slugify(name) {
-  return name
+  return name.normalize('NFKD')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, '')
     .trim()
@@ -157,15 +159,17 @@ export default function SignUpPage() {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const [codeSuffix] = useState(() => Math.floor(1000 + Math.random() * 9000));
   useEffect(() => {
     if (!codeEdited && form.gymName) {
       const slug = slugify(form.gymName);
-      set('gymCode', slug);
+      set('gymCode', (slug || 'gym') + '-' + codeSuffix);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.gymName]);
 
   useEffect(() => {
+    if (gymIdentifier(form.gymName) === gymIdentifier(form.gymCode)) { setCodeStatus(null); return; }
     if (!form.gymCode || step !== 1) { setCodeStatus(null); return; }
     setCodeStatus('checking');
     clearTimeout(codeTimerRef.current);
@@ -178,11 +182,11 @@ export default function SignUpPage() {
       }
     }, 600);
     return () => clearTimeout(codeTimerRef.current);
-  }, [form.gymCode, step]);
+  }, [form.gymCode, form.gymName, step]);
 
   function regenerateCode() {
     if (!form.gymName) return;
-    const base = slugify(form.gymName);
+    const base = slugify(form.gymName) || 'gym';
     const suffix = String(Math.floor(10 + Math.random() * 90));
     set('gymCode', `${base}-${suffix}`);
     setCodeEdited(false);
@@ -193,6 +197,7 @@ export default function SignUpPage() {
     if (!form.gymName.trim()) e.gymName = t('signup.errGymName');
     if (!form.gymCode.trim()) e.gymCode = t('signup.errGymCode');
     else if (!/^[a-z0-9-]+$/.test(form.gymCode)) e.gymCode = t('signup.errGymCodeFormat');
+    else if (gymIdentifier(form.gymCode) === gymIdentifier(form.gymName)) e.gymCode = t('signup.errGymCodeName');
     else if (codeStatus === 'taken') e.gymCode = t('signup.errGymCodeTaken');
     else if (codeStatus === 'checking') e.gymCode = t('signup.errGymCodeChecking');
     if (!form.city) e.city = t('signup.errCity');
@@ -735,7 +740,7 @@ function GymStep({ form, set, errors, codeStatus, setCodeEdited, regenerateCode 
           />
         </Field>
 
-        <Field label={t('signup.gymCode')} icon={Building2} required error={errors.gymCode} hint={t('signup.gymCodeHint')}>
+        <Field label={t('signup.gymCode')} icon={Building2} required error={form.gymCode && gymIdentifier(form.gymName) === gymIdentifier(form.gymCode) ? t('signup.errGymCodeName') : errors.gymCode} hint={t('signup.gymCodeHint')}>
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
             <div style={{ flex: 1, position: 'relative' }}>
               <input

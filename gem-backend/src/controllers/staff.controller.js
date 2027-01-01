@@ -210,13 +210,17 @@ async function create(req, res) {
   }
 
   // An email must identify one person per gym, staff and members alike
-  const clash = await findEmailConflict(req.user.gymId, email, { scope: 'staff' });
+  const [clash, homeGym] = await Promise.all([
+    findEmailConflict(req.user.gymId, email, { scope: 'staff' }),
+    prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { country: true } }),
+  ]);
   if (clash) return res.status(409).json({ error: emailConflictMessage(clash), field: 'email' });
 
-  // People live in the gym's own country; the forms show it but never change it
-  const homeGym = await prisma.gym.findUnique({ where: { id: req.user.gymId }, select: { country: true } });
-
   if (body.password && !validStaffPassword(body.password)) return res.status(400).json({ error: passwordRule, field: 'password' });
+  const [passwordHash, accessCode] = await Promise.all([
+    bcrypt.hash(body.password ? String(body.password) : crypto.randomBytes(24).toString('base64url'), 10),
+    uniqueStaffCode(req.user.gymId),
+  ]);
   // Only the fields an employee is made of are taken from the request. Which
   // gym, the password, the 4-digit code and any reset link are set here: the
   // whole request body used to go to the database, reset token included.
@@ -228,9 +232,9 @@ async function create(req, res) {
     country: homeGym?.country || (String(body.country || '').trim() || null),
     // Without a password of their own, the account waits for its owner to
     // choose one at their first sign-in; this stand-in is never told to anyone
-    passwordHash: await bcrypt.hash(body.password ? String(body.password) : crypto.randomBytes(24).toString('base64url'), 10),
+    passwordHash,
     mustSetPassword: !body.password,
-    accessCode: await uniqueStaffCode(req.user.gymId),
+    accessCode,
     salary,
     joinDate,
     employmentType: body.employmentType === 'Part Time' ? 'Part Time' : 'Full Time',

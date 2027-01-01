@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { watchRequests } from './requestProgress';
 import { getAuth, clearAuth, updateSessionUser } from '../utils/auth';
 import { notifyDataChanged, CLIENT_ID, LIVE_CHANGED } from '../utils/events';
 import translations from '../i18n/translations';
@@ -7,6 +8,8 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   headers: { 'Content-Type': 'application/json' },
 });
+
+watchRequests(api);
 
 // Attach JWT token to every request
 api.interceptors.request.use((config) => {

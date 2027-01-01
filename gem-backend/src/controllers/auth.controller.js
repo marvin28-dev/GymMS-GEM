@@ -15,6 +15,7 @@ const { isDemoGym, demoCode } = require('../utils/sendEmail');
 const { newConfirmation, confirmBlock, sendConfirmation, confirmByToken } = require('../utils/emailConfirm');
 const { readLanguage } = require('../utils/language');
 const { textFor: staffText, languageOf: staffLang } = require('../utils/staffEmailText');
+const { gymIdentifier } = require('../utils/gymSetup');
 const { linkLeadToGym } = require('../utils/leads');
 
 // Codes no gym may take: /admin/login is GEM's own admin sign-in, not a gym's
@@ -81,6 +82,7 @@ async function register(req, res) {
   const currency = named || currencyForCountry(country);
 
   // The demo's code is the web app's demo screen, whether or not the demo exists here
+  if (gymIdentifier(gymName) === gymIdentifier(gymCode)) return res.status(400).json({ error: 'Choose a code different from the gym name.', field: 'gymCode' });
   if (await codeTaken(gymCode)) return res.status(409).json({ error: 'Gym code already taken', field: 'gymCode' });
 
   const passwordHash = await bcrypt.hash(String(password), 10);

@@ -286,8 +286,9 @@ function StaffFormModal({ open, onClose, onSave, initial, mode, saving, saveErro
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={mode === 'edit' ? t('staff.editStaff') : t('staff.addStaff')} maxWidth={620}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
+    <Modal open={open} hideClose={saving} onClose={onClose} title={mode === 'edit' ? t('staff.editStaff') : t('staff.addStaff')} maxWidth={620}>
+      {saving && <div className="gem-save-mask"><div className="gem-wait" role="status">{t('common.loading')}</div></div>}
+      <div inert={saving || undefined} aria-busy={saving} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
 
         {/* ── Profile Photo ── */}
         <SectionHeader title={t('members.profilePhoto')} />
@@ -623,12 +624,10 @@ export default function StaffPage() {
         // profile rather than lost without a word (F-120).
         const photoUpdates = {};
         let photoProblem = '';
-        if (form.photoFile) {
-          try { photoUpdates.photo = await uploadPhoto(form.photoFile, 'gem/staff'); } catch { photoProblem = t('staff.photoFailedAfterCreate'); }
-        }
-        if (form.photoIdFile) {
-          try { photoUpdates.photoId = await uploadPhoto(form.photoIdFile, 'gem/staff/ids'); } catch { photoProblem = t('staff.photoFailedAfterCreate'); }
-        }
+        await Promise.all([['photo', form.photoFile, 'gem/staff'], ['photoId', form.photoIdFile, 'gem/staff/ids']].map(async ([key, file, folder]) => {
+          if (!file) return;
+          try { photoUpdates[key] = await uploadPhoto(file, folder); } catch { photoProblem = t('staff.photoFailedAfterCreate'); }
+        }));
         if (Object.keys(photoUpdates).length > 0) {
           try { await updateStaff(s.id, photoUpdates); Object.assign(s, photoUpdates); } catch { photoProblem = t('staff.photoFailedAfterCreate'); }
         }

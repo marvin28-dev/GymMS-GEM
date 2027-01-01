@@ -85,3 +85,37 @@ test('J-10: a coach can look at a member\'s photo but not change it; a manager c
   await expect(manager.getByTitle('Upload profile photo')).toBeVisible();
   await office.close();
 });
+
+test.describe('front desk shift times', () => {
+  test.use({ timezoneId: 'Asia/Kathmandu' });
+  test('the coach sees the same clock-in as the front desk', async ({ page, context }) => {
+    const owner = await registerGym();
+    const staff = await addStaff(owner, { role: 'trainer', firstName: 'Tara', lastName: 'Timecheck', employmentType: 'Part Time', salary: 1000 });
+    await signIn(page, owner);
+    await page.goto('/front-desk');
+    const box = page.getByPlaceholder('Type code, name, phone, or ID...');
+    const scanner = page.getByRole('button', { name: 'Scan QR code' });
+    await expect(scanner).toBeVisible();
+    const inputRect = await box.boundingBox();
+    const scanRect = await scanner.boundingBox();
+    expect(inputRect.x + inputRect.width - scanRect.x - scanRect.width).toBeCloseTo(7, 0);
+    await expect(async () => {
+      await box.fill('');
+      await box.fill('Tara Timecheck');
+      await expect(page.getByText(/Not clocked in yet/)).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 12000 });
+    const response = page.waitForResponse(r => r.url().endsWith('/timecards/punchin') && r.request().method() === 'POST');
+    await box.press('Enter');
+    const punch = await response;
+    expect(punch.request().postDataJSON().at).toBeUndefined();
+    expect(punch.status()).toBe(201);
+    const message = page.getByText(/Tara Timecheck clocked in at/);
+    await expect(message).toBeVisible();
+    const time = (await message.innerText()).split('clocked in at ')[1].slice(0, -1);
+    await page.close();
+    const coachPage = await context.newPage();
+    await signIn(coachPage, staff);
+    await coachPage.goto('/dashboard');
+    await expect(coachPage.getByText('On shift since ' + time)).toBeVisible();
+  });
+});

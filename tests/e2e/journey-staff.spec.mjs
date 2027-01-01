@@ -28,7 +28,18 @@ test('J-22: a trainer added through the form is listed, and emailed how to sign 
   await dialog.locator('input[data-address="street"]').fill('Rue de la Joie');
   await dialog.locator('input[data-address="city"]').fill('Douala');
   await dialog.locator('input[data-address="region"]').fill('Littoral');
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/staff', async route => {
+    if (route.request().method() === 'POST') await pending;
+    await route.continue();
+  });
   await dialog.getByRole('button', { name: 'Add Staff Member' }).click();
+  try {
+    await expect(dialog.getByRole('status')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+  } finally { release(); }
 
   await expect(page).toHaveURL(/\/staff\/[a-z0-9]+$/);
   await expect(page.getByRole('heading', { name: 'Tina Trainer' })).toBeVisible();
@@ -145,4 +156,29 @@ test('J-07: a gym whose staff are all deactivated is not asked to add its first 
   await page.goto('/staff');
   await expect(page.getByRole('tab', { name: /Deactivated/ })).toBeVisible();
   await expect(page.getByText('Add your first staff member')).toHaveCount(0);
+});
+
+test('a staff member can step through eight weekly schedules', async ({ page }) => {
+  const owner = await registerGym();
+  const staff = await addStaff(owner, { role: 'other' });
+  await signIn(page, staff);
+  await page.goto('/my-profile?tab=schedule');
+  const next = page.getByRole('button', { name: 'Next week' });
+  await expect(page.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Every week' })).toHaveCount(0);
+  for (let i = 0; i < 7; i++) await next.click();
+  await expect(next).toBeDisabled();
+});
+
+test('managers can switch between repeating and single-week schedules', async ({ page }) => {
+  const owner = await registerGym();
+  const manager = await addStaff(owner, { role: 'manager' });
+  const staff = await addStaff(owner, { role: 'other' });
+  await signIn(page, manager);
+  await page.goto('/staff/' + staff.id + '?tab=schedule');
+  const next = page.getByRole('button', { name: 'Next week' });
+  await page.getByRole('button', { name: 'One week', exact: true }).click();
+  await expect(next).toBeEnabled();
+  await page.getByRole('button', { name: 'Every week', exact: true }).click();
+  await expect(next).toHaveCount(0);
 });

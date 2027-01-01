@@ -7,6 +7,7 @@ import { getAll as getNotifications, markAllRead as apiMarkAllRead, markOneRead 
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getRole } from '../utils/auth';
 import { TASKS_PATH } from '../utils/rolePages';
+import { noticeText } from '../i18n/noticeText';
 import { useLanguage } from '../contexts/LanguageContext';
 import { SkeletonCards, SkeletonList } from '../components/Skeleton';
 
@@ -37,6 +38,8 @@ const CATEGORY_KEYS = {
 function resolveNotifLink(n) {
   // The server says where a notification points when it knows; the title
   // matching below is only a fallback for older ones.
+  if (n.audience === 'all' && n.type === 'system') return '/notifications';
+  if (getRole() === 'other' && n.type === 'task') return n.link === '/calendar' ? '/my-profile?tab=calendar' : '/my-profile?tab=tasks';
   if (n.link) return n.link;
   const title = (n.title || '').toLowerCase();
   if (title.includes('payroll') || title.includes('paystub') || title.includes('pay issued') || title.includes('pay settled')) return '/accounting?tab=paystubs';
@@ -64,7 +67,7 @@ function formatTime(iso, t) {
 }
 
 export default function NotificationsPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const nav = useNavigate();
   const isMobile = useIsMobile();
   const isFitnessRole = ['trainer', 'instructor', 'coach'].includes(getRole());
@@ -215,9 +218,9 @@ export default function NotificationsPage() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                     {n.unread && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent-gold)', flexShrink: 0 }} />}
-                    <span style={{ fontSize: 13, fontWeight: n.unread ? 600 : 500, color: 'var(--text-primary)', fontFamily: 'DM Sans', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.title}</span>
+                    <span style={{ fontSize: 13, fontWeight: n.unread ? 600 : 500, color: 'var(--text-primary)', fontFamily: 'DM Sans', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noticeText(n, lang).title}</span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'DM Sans', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.text}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'DM Sans', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{noticeText(n, lang).body}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'DM Sans' }}>{formatTime(n.createdAt, t)}</div>
                 </div>
                 <div style={{ flexShrink: 0 }} onClick={e => e.stopPropagation()}>
@@ -305,12 +308,12 @@ export default function NotificationsPage() {
 
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{n.title}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{noticeText(n, lang).title}</span>
                     {n.unread && (
                       <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-gold)', flexShrink: 0 }} />
                     )}
                   </div>
-                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>{n.text}</p>
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>{noticeText(n, lang).body}</p>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>{formatTime(n.createdAt, t)}</span>
                 </div>
 

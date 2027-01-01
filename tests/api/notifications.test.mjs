@@ -46,6 +46,28 @@ describe('who sees a notice', () => {
     expect((await list(fresh)).some(about)).toBe(false);
   });
 
+  it('keeps payment and payroll out of staff feeds while delivering announcements and personal tasks', async () => {
+    const other = await addStaff(api, gym, { role: 'other' });
+    const gymId = gym.user.gymId;
+    const create = data => prisma.notification.create({ data: { gymId, body: 'Test', ...data } });
+    const payment = await create({ type: 'payment', title: 'Payment Received' });
+    const payroll = await create({ type: 'payroll', title: 'Payroll', staffId: other.id });
+    const announcement = await create({ type: 'system', audience: 'all', title: 'Gym hours' });
+    const task = await create({ type: 'task', staffId: other.id, title: 'Personal task' });
+    for (const person of [other, coach, desk]) {
+      const ids = (await list(person)).map(n => n.id);
+      expect(ids).toContain(announcement.id);
+      expect(ids).not.toContain(payment.id);
+      expect(ids).not.toContain(payroll.id);
+      expect(ids.includes(task.id)).toBe(person === other);
+    }
+    expect((await list(manager)).some(n => n.id === payment.id)).toBe(true);
+    await api.patch('/api/notifications/mark-read', {}, { token: other.token });
+    expect((await prisma.notification.findUnique({ where: { id: payroll.id } })).isRead).toBe(false);
+    expect((await api.del('/api/notifications/' + payment.id, { token: other.token })).status).toBe(404);
+    await prisma.notification.deleteMany({ where: { gymId, id: { in: [payment.id, payroll.id, announcement.id, task.id] } } });
+  });
+
   it('a coach sees only what is addressed to them', async () => {
     await api.post('/api/tasks', { title: 'Clean the rack', assignedToId: coach.id, dueDate: daysFromNow(2), category: 'Front Desk', priority: 'Medium' }, { token: gym.token });
     const mine = await eventually(async () => {

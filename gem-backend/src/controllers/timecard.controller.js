@@ -186,7 +186,9 @@ async function punchIn(req, res) {
   if (existing) return res.status(409).json({ error: 'Already punched in for this date', timecard: existing });
 
   const now = new Date();
-  const claimed = timeOnDay(dayStart, req.body.at);
+  const { tzOffset } = req.body;
+  if (!validOffset(tzOffset)) return res.status(400).json({ error: 'Invalid time zone offset' });
+  const claimed = timeOnDay(dayStart, req.body.at, tzOffset, date ? null : now);
   // A time typed in by the operator is a claim, the same as an edited clock-out
   const handSet = claimed !== undefined && Math.abs(claimed - now) > 60 * 1000;
   const at = handSet ? claimed : now;
@@ -238,7 +240,9 @@ async function punchOut(req, res) {
   if (existing.punchOut) return res.status(409).json({ error: 'Already punched out' });
 
   const now = new Date();
-  const claimed = timeOnDay(existing.date, req.body?.at);
+  const tzOffset = req.body?.tzOffset;
+  if (!validOffset(tzOffset)) return res.status(400).json({ error: 'Invalid time zone offset' });
+  const claimed = timeOnDay(existing.date, req.body?.at, tzOffset, existing.punchIn);
   const handSet = claimed !== undefined && Math.abs(claimed - now) > 60 * 1000;
   const at = endOfShift(existing.punchIn, handSet ? claimed : now);
 
@@ -456,14 +460,23 @@ function endOfShift(punchIn, punchOut) {
   return rolled - start <= DAY_MS ? rolled : end;
 }
 
+const validOffset = value => value === undefined || (Number.isInteger(value) && Math.abs(value) <= 840);
+
 // 'HH:MM' against a card's own date. undefined means "leave it alone". A
 // 12-hour time ("02:30 PM") is read as the clock means it: reading only the
 // digits stored every afternoon time written that way twelve hours early.
-function timeOnDay(date, hhmm) {
+function timeOnDay(date, hhmm, tzOffset, anchor) {
   const m = /^(\d{1,2}):(\d{2})(?:\s*([AaPp])\.?[Mm]\.?)?/.exec(String(hhmm || '').trim());
   if (!m) return undefined;
   let hours = Number(m[1]);
   if (m[3]) hours = (hours % 12) + (/p/i.test(m[3]) ? 12 : 0);
+  if (tzOffset !== undefined) {
+    // getTimezoneOffset is UTC minus local time. Find the operator's calendar
+    // day first so a correction near midnight stays on the intended day.
+    const local = anchor ? new Date(new Date(anchor).getTime() - tzOffset * 60000) : new Date(date);
+    local.setUTCHours(hours, Number(m[2]) + tzOffset, 0, 0);
+    return local;
+  }
   const d = new Date(date);
   d.setHours(hours, Number(m[2]), 0, 0);
   return d;

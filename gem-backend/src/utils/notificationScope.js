@@ -4,8 +4,7 @@
 
 const FITNESS_ROLES = ['trainer', 'instructor', 'coach'];
 
-// Gym-wide notifications carry an audience tag. An untagged one predates the
-// tag and is treated as open, so nothing silently disappears from the feed.
+// Only management receives unclassified operational notices.
 const AUDIENCE_BY_ROLE = {
   general_manager: ['all', 'managers', 'owner'],
   manager: ['all', 'managers'],
@@ -13,7 +12,10 @@ const AUDIENCE_BY_ROLE = {
 };
 
 function gymWideWhere(role, userId) {
-  const allowed = AUDIENCE_BY_ROLE[role] || ['all'];
+  const allowed = AUDIENCE_BY_ROLE[role];
+  const announcement = { type: 'system', audience: 'all' };
+  if (!allowed) return { staffId: null, ...announcement };
+  if (role === 'front_desk') return { staffId: null, OR: [announcement, { type: 'signup', OR: [{ audience: null }, { audience: 'all' }] }] };
   return {
     staffId: null,
     AND: [
@@ -27,18 +29,22 @@ function gymWideWhere(role, userId) {
   };
 }
 
-// Fitness staff only ever see what is addressed to them. Everyone else also
-// sees the gym-wide notifications their role is cleared for.
-// Anything this person cleared from their own list stays out of it.
 function visibilityWhere(user) {
-  const notCleared = { dismissals: { none: { staffId: user.id } } };
-  if (FITNESS_ROLES.includes(user.role)) {
-    return { gymId: user.gymId, staffId: user.id, ...notCleared };
+  const direct = { staffId: user.id };
+  if (!['general_manager', 'manager'].includes(user.role)) {
+    direct.AND = [{ OR: [{ type: null }, { type: { in: ['task', 'system'] } }] }];
+    if (user.role !== 'front_desk') {
+      direct.OR = [
+        { type: 'task' },
+        { link: { in: ['/my-profile', '/support'] } },
+        ...(FITNESS_ROLES.includes(user.role) ? [{ title: 'New client' }] : []),
+      ];
+    }
   }
   return {
     gymId: user.gymId,
-    OR: [gymWideWhere(user.role, user.id), { staffId: user.id }],
-    ...notCleared,
+    OR: [gymWideWhere(user.role, user.id), direct],
+    dismissals: { none: { staffId: user.id } },
   };
 }
 

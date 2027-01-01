@@ -51,4 +51,7 @@ async function setupStatus(gymId) {
   };
 }
 
-module.exports = { REQUIRED_SECTIONS, setupStatus };
+// A change of case, accents or separators does not make a distinct code.
+const gymIdentifier = value => String(value).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+module.exports = { REQUIRED_SECTIONS, setupStatus, gymIdentifier };

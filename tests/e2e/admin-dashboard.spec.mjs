@@ -41,7 +41,7 @@ test('GEM\'s admin signs in apart from any gym, and sees every gym and its detai
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.locator('[data-stat="gyms"]')).toBeVisible();
   // A gym's session never opens the dashboard: this is the admin's own
-  expect(await page.evaluate(() => localStorage.getItem('gem_auth'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('gem_auth'))).toBeNull();
 
   await openNav(page, 'navGyms');
   await page.getByPlaceholder('Search gyms, owners, cities').fill(owner.gymCode);

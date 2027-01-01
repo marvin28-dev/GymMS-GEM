@@ -17,6 +17,17 @@ beforeAll(async () => {
 afterAll(() => stop());
 
 describe('clock times', () => {
+  it('preserves corrected local punch times across UTC midnight', async () => {
+    const staff = await addStaff(api, gym, { employmentType: 'Part Time', salary: 1000 });
+    const date = day(-2);
+    const token = { token: gym.token };
+    const result = await api.post('/api/timecards/punchin', { staffId: staff.id, date, at: '01:34', tzOffset: -345, note: 'Local time' }, token);
+    expect(result.status).toBe(201);
+    expect(result.body.punchIn).toBe(new Date(Date.parse(date + 'T01:34:00Z') - 345 * 60000).toISOString());
+    const out = await api.patch('/api/timecards/' + result.body.id + '/punchout', { at: '08:34', tzOffset: -345, note: 'Local time' }, token);
+    expect(out.status).toBe(200);
+    expect(out.body.punchOut).toBe(date + 'T02:49:00.000Z');
+  });
   it('reads "02:30 PM" as half past two in the afternoon', async () => {
     const worker = await addStaff(api, gym, { employmentType: 'Part Time', salary: 1000 });
     const res = await clockIn(worker.id, day(-1), '02:30 PM');

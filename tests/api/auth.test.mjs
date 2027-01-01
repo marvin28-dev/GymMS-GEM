@@ -11,6 +11,17 @@ beforeAll(async () => {
 afterAll(() => stop());
 
 describe('registering a gym', () => {
+  it('prevents a later rename from matching the gym code', async () => {
+    const res = await api.patch('/api/gyms/me', { name: gym.gymCode.toUpperCase() }, { token: gym.token });
+    expect(res.status).toBe(400);
+    expect(res.body.field).toBe('name');
+  });
+
+  it('rejects gym names reused as codes across accents and separators', async () => {
+    const res = await api.post('/api/auth/register', { ...gym.body, gymName: 'Élite Fitness', gymCode: 'elite-fitness' });
+    expect(res.status).toBe(400);
+    expect(res.body.field).toBe('gymCode');
+  });
   it('creates the gym with its owner and signs the owner in', () => {
     expect(gym.token).toEqual(expect.any(String));
     expect(gym.accessCode).toMatch(/^\d{4}$/);

@@ -131,8 +131,8 @@ export async function signIn(page, session) {
     // The app stamps the local day it was signed in on
     const d = new Date();
     const loginDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    localStorage.setItem('gem_auth', JSON.stringify({ token, user, loginDate }));
-    localStorage.setItem('gem_last_activity', String(Date.now()));
+    sessionStorage.setItem('gem_auth', JSON.stringify({ token, user, loginDate }));
+    sessionStorage.setItem('gem_last_activity', String(Date.now()));
   }, { token: session.token, user: session.user });
 }
 

@@ -429,16 +429,17 @@ export default function StaffProfilePage() {
 
   // 'repeating' edits the standing weekly pattern; 'week' edits one week only,
   // stored as an override against that week's Monday.
-  const [scheduleMode, setScheduleMode] = useState('repeating');
+  const [editMode, setScheduleMode] = useState('repeating');
+  const scheduleMode = canEditSchedule ? editMode : 'week';
   const [selectedWeek, setSelectedWeek] = useState(() => weekKey(new Date()));
   const [scheduleOverrides, setScheduleOverrides] = useState({});
-  const weeks = weekOptions();
+  const weeks = weekOptions(8);
   const weekIndex = weeks.findIndex(w => w.key === selectedWeek);
   const currentWeek = weeks[weekIndex] || weeks[0];
   const canStepWeek = (delta) => weekIndex + delta >= 0 && weekIndex + delta < weeks.length;
   // What the reload needs to know about the grid on screen, read when it lands
-  const rotaView = useRef({ dirty: false, mode: 'repeating', week: selectedWeek });
-  useEffect(() => { rotaView.current = { dirty: scheduleDirty, mode: scheduleMode, week: selectedWeek }; });
+  const rotaView = useRef({ dirty: false, mode: editMode, week: selectedWeek });
+  useEffect(() => { rotaView.current = { dirty: scheduleDirty, mode: editMode, week: selectedWeek }; });
   const stepWeek = (delta) => {
     if (!canStepWeek(delta)) return;
     switchScheduleMode('week', weeks[weekIndex + delta].key);
@@ -552,7 +553,8 @@ export default function StaffProfilePage() {
           // one-week mode shows that week's exception, not the repeating pattern
           const view = rotaView.current;
           if (!view.dirty) {
-            const weekOverride = view.mode === 'week' ? s.scheduleOverrides?.[view.week] : null;
+            const viewingWeek = view.mode === 'week' || !outranks(getAuth()?.user, s);
+            const weekOverride = viewingWeek ? s.scheduleOverrides?.[view.week] : null;
             setSchedule({ ...emptySchedule, ...(weekOverride || s.schedule) });
           }
           const hasWorkingDay = Object.values(s.schedule || {}).some(d => d && !d.off);
@@ -1965,7 +1967,7 @@ export default function StaffProfilePage() {
         {activeTab === 'Schedule' && (
           <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 4 }}>
-                <div style={{ display: 'flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
+                {canEditSchedule && <div style={{ display: 'flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
                   {[
                     { value: 'repeating', label: t('staff.schedRepeating') },
                     { value: 'week', label: t('staff.schedOneWeek') },
@@ -1983,7 +1985,7 @@ export default function StaffProfilePage() {
                       </button>
                     );
                   })}
-                </div>
+                </div>}
                 {scheduleMode === 'week' && (
                   <>
                     <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 10 }}>
@@ -2866,7 +2868,7 @@ export default function StaffProfilePage() {
           </div>
             <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
               {/* Segmented toggle */}
-              <div style={{ display: 'inline-flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
+              {canEditSchedule && <div style={{ display: 'inline-flex', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
                 {[
                   { value: 'repeating', label: t('staff.schedRepeating') },
                   { value: 'week', label: t('staff.schedOneWeek') },
@@ -2885,7 +2887,7 @@ export default function StaffProfilePage() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
 
               {scheduleMode === 'week' ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>

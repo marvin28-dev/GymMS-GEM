@@ -30,7 +30,7 @@ async function create(req, res) {
   const email = req.body?.email === true;
 
   // A few thousand rows a statement, well inside PostgreSQL's limit on parameters
-  const rows = gyms.map(g => ({ gymId: g.id, title, body, type: 'system' }));
+  const rows = gyms.map(g => ({ gymId: g.id, title, body, type: 'system', audience: 'all' }));
   for (let i = 0; i < rows.length; i += 5000) await prisma.notification.createMany({ data: rows.slice(i, i + 5000) });
   gyms.forEach(g => broadcast(g.id, { resource: 'notifications', origin: null }));
   const saved = await prisma.announcement.create({ data: { title, body, gymId, emailed: email, gyms: gyms.length } });

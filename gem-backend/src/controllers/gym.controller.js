@@ -1,6 +1,6 @@
 const { isFullAccess } = require('../utils/accessTypes');
 const prisma = require('../utils/prisma');
-const { REQUIRED_SECTIONS, setupStatus } = require('../utils/gymSetup');
+const { REQUIRED_SECTIONS, setupStatus, gymIdentifier } = require('../utils/gymSetup');
 const { logActivity, changesBetween, describeChanges, money } = require('../utils/activityLog');
 const { currencyForCountry, SYMBOLS } = require('../utils/money');
 const { EMAIL_LANGUAGES } = require('../utils/memberEmailText');
@@ -122,6 +122,10 @@ async function updateMyGym(req, res) {
   if (managerCode !== undefined) data.managerCode = managerCode;
 
   const previous = await prisma.gym.findUnique({ where: { id: req.user.gymId } });
+
+  if (data.name && data.name !== previous?.name && gymIdentifier(data.name) === gymIdentifier(previous?.code)) {
+    return refuse('Choose a name different from the gym code.', 'name');
+  }
 
   // Moving the gym to another country moves its money too, unless this same
   // request names a currency. Without this the prices keep their old symbol.

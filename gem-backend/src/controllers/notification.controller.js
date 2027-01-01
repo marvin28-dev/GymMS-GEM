@@ -29,7 +29,7 @@ async function markRead(req, res) {
     select: { id: true },
   });
   await prisma.$transaction([
-    prisma.notification.updateMany({ where: { gymId: req.user.gymId, staffId: req.user.id, isRead: false }, data: { isRead: true } }),
+    prisma.notification.updateMany({ where: { AND: [visibilityWhere(req.user), { staffId: req.user.id, isRead: false }] }, data: { isRead: true } }),
     prisma.notificationRead.createMany({ data: unreadShared.map(n => ({ notificationId: n.id, staffId: req.user.id })), skipDuplicates: true }),
   ]);
   res.json({ message: 'All notifications marked as read' });

@@ -12,10 +12,11 @@ class MemoryStorage {
   clear() { this.map.clear(); }
 }
 globalThis.localStorage = new MemoryStorage();
+globalThis.sessionStorage = new MemoryStorage();
 const { clearAuth } = await import('../../gem-frontend/src/utils/auth.js');
 
 const GYM = 'cmgym0001abc';
-const signedIn = () => localStorage.setItem('gem_auth', JSON.stringify({ token: 't', user: { id: 's1', gymId: GYM, role: 'general_manager' }, loginDate: '2026-10-19' }));
+const signedIn = () => sessionStorage.setItem('gem_auth', JSON.stringify({ token: 't', user: { id: 's1', gymId: GYM, role: 'general_manager' }, loginDate: '2026-10-19' }));
 
 describe('clearAuth', () => {
   let calls;
@@ -44,7 +45,7 @@ describe('clearAuth', () => {
     cached.forEach(k => localStorage.setItem(k, '[{"phone":"677000000"}]'));
     clearAuth();
     expect(cached.filter(k => localStorage.getItem(k) !== null)).toEqual([]);
-    expect(localStorage.getItem('gem_auth')).toBeNull();
+    expect(sessionStorage.getItem('gem_auth')).toBeNull();
   });
 
   it('removes the old unscoped copy of desk expenses', () => {

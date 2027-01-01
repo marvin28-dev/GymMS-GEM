@@ -16,6 +16,7 @@ class MemoryStorage {
   clear() { this.map.clear(); }
 }
 globalThis.localStorage = new MemoryStorage();
+globalThis.sessionStorage = new MemoryStorage();
 
 const { membershipEndsThisWeek, memberNeedsAttention, taskOverdue, taskNeedsAttention } = await import('../../gem-frontend/src/utils/attention.js');
 const { saleUnitPrice, profitPerItem, marginPct, profitOf } = await import('../../gem-frontend/src/utils/productPrice.js');
@@ -140,7 +141,7 @@ describe('messages to members', () => {
 });
 
 describe('money as written', () => {
-  const asGym = (gymCurrency) => localStorage.setItem('gem_auth', JSON.stringify({ token: 't', user: { gymCurrency }, loginDate: today }));
+  const asGym = (gymCurrency) => sessionStorage.setItem('gem_auth', JSON.stringify({ token: 't', user: { gymCurrency }, loginDate: today }));
   it('follows the gym\'s currency, in the browser as on the server', () => {
     for (const [code, written] of [['XAF', '15 000 FCFA'], ['NGN', '₦15,000'], ['GHS', 'GH₵15,000'], ['EUR', '15 000 €']]) {
       asGym(code);

@@ -195,3 +195,11 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
 }
+
+.gem-wait { position: fixed; z-index: 100000; top: 12px; left: 50%; transform: translateX(-50%); pointer-events: none; display: flex; align-items: center; gap: 10px; background: var(--bg-card); color: var(--text-primary); padding: 10px 18px; border-radius: 24px; box-shadow: 0 4px 20px #0004; font-size: 14px; }
+.gem-wait::before { content: ''; width: 18px; height: 18px; border: 3px solid var(--border-subtle); border-top-color: var(--accent-gold); border-radius: 50%; animation: gem-wait-spin .8s linear infinite; }
+@keyframes gem-wait-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gem-wait::before { animation: none; } }
+.gem-save-mask { position: fixed; inset: 0; background: #0007; display: grid; place-items: center; z-index: 10; cursor: wait; }
+.gem-save-mask .gem-wait { position: static; transform: none; }
+body:has(.gem-save-mask) > #root > .gem-wait { display: none; }

@@ -5,6 +5,7 @@ import { Bell, Settings, LogOut, User, Trash2, Menu, LifeBuoy } from 'lucide-rea
 import { getAll as getNotifs, markAllRead as apiMarkAllRead, remove as removeNotif, removeAll as removeAllNotifs } from '../services/notifications.service';
 import { getAuth, clearAuth, getRole } from '../utils/auth';
 import { TASKS_PATH } from '../utils/rolePages';
+import { noticeText } from '../i18n/noticeText';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSessionPhoto } from '../utils/sessionPhoto';
 import GlobalSearch from './GlobalSearch';
@@ -35,7 +36,7 @@ function formatNotifTime(iso, t) {
 }
 
 export default function Header({ isMobile: isMobileProp }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const navigate = useNavigate();
   const isMobileHook = useIsMobile();
   const isMobile = isMobileProp ?? isMobileHook;
@@ -151,6 +152,8 @@ export default function Header({ isMobile: isMobileProp }) {
   const resolveRoute = (n) => {
     // The server says where a notification points when it knows; the title
     // matching below is only a fallback for older ones.
+    if (n.audience === 'all' && n.type === 'system') return '/notifications';
+    if (getRole() === 'other' && n.type === 'task') return n.link === '/calendar' ? '/my-profile?tab=calendar' : '/my-profile?tab=tasks';
     if (n.link) return n.link;
     const title = (n.title || '').toLowerCase();
     if (title.includes('payroll') || title.includes('paystub') || title.includes('pay issued') || title.includes('pay settled')) return '/accounting?tab=paystubs';
@@ -321,7 +324,7 @@ export default function Header({ isMobile: isMobileProp }) {
                         lineHeight: 1.4, fontFamily: 'DM Sans',
                         fontWeight: n.unread ? 500 : 400,
                       }}>
-                        {n.text}
+                        {noticeText(n, lang).body}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>{n.time}</div>
                     </button>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, X } from 'lucide-react';
 import { getAll as getNotifs, markAllRead, remove as removeNotif, removeAll } from '../services/notifications.service';
+import { noticeText } from '../i18n/noticeText';
 import { useLanguage } from '../contexts/LanguageContext';
 import { DATA_CHANGED } from '../utils/events';
 import { getRole } from '../utils/auth';
@@ -12,6 +13,8 @@ import LoadFailed from './ui/LoadFailed';
 // caller sends the person (and whether a PIN gate stands in the way) is the
 // caller's business - the front desk routes this through its exit gate.
 function resolveRoute(n) {
+  if (n.audience === 'all' && n.type === 'system') return '/notifications';
+  if (getRole() === 'other' && n.type === 'task') return n.link === '/calendar' ? '/my-profile?tab=calendar' : '/my-profile?tab=tasks';
   if (n.link) return n.link;
   const title = (n.title || '').toLowerCase();
   if (title.includes('payroll') || title.includes('paystub') || title.includes('pay ')) return '/accounting';
@@ -39,7 +42,7 @@ function ago(iso, t) {
 }
 
 export default function NotificationBell({ onOpenLink }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -147,8 +150,8 @@ export default function NotificationBell({ onOpenLink }) {
                 style={{ flex: 1, minWidth: 0, cursor: onOpenLink ? 'pointer' : 'default' }}
                 onClick={() => { if (onOpenLink) { dismiss(n.id); onOpenLink(resolveRoute(n)); setOpen(false); } }}
               >
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'DM Sans' }}>{n.title}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'DM Sans', marginTop: 2, lineHeight: 1.45 }}>{n.body}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'DM Sans' }}>{noticeText(n, lang).title}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'DM Sans', marginTop: 2, lineHeight: 1.45 }}>{noticeText(n, lang).body}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontFamily: 'DM Sans', marginTop: 4 }}>{ago(n.createdAt, t)}</div>
               </div>
               <button

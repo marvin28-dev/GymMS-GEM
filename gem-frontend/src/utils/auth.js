@@ -18,9 +18,13 @@ const INACTIVITY_MS = 15 * 60 * 1000;
 // at 00:30 was signed out half an hour later
 const today = todayStr; // 'YYYY-MM-DD'
 
+function saveSession(auth) {
+  try { sessionStorage.setItem(KEY, JSON.stringify(auth)); return true; } catch { return false; }
+}
+
 export function getAuth() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -31,7 +35,7 @@ export function getAuth() {
 // cannot hold one, and the sign-in pages say so (F-082)
 export function setAuth(payload) {
   // Stamp the login date so we can enforce daily re-login
-  if (!storeJson(KEY, { ...payload, loginDate: today() })) return false;
+  if (!saveSession({ ...payload, loginDate: today() })) return false;
   // Signing in is activity. Typing on the sign-in page is not counted (nobody is
   // signed in yet), so a page left open over 15 minutes before a first password
   // was chosen used to land the new account straight on "Are you still there?".
@@ -79,6 +83,9 @@ export function clearAuth() {
   unstore('gem_fd_gym');
   // An old, unscoped copy of desk expenses that nothing writes any more
   unstore('gem_expenses');
+  try {
+    for (const key of [KEY, ACTIVITY_KEY, 'fd_session', 'gem_demo_mode', 'gem_setup_pending']) sessionStorage.removeItem(key);
+  } catch { /* storage blocked */ }
   unstore(KEY);
   unstore('gem_gym_logo');
   // Superseded by columns on the gym record - cleared so stale values from a
@@ -109,37 +116,40 @@ export function checkDailyExpiry() {
 // ── Setup / onboarding flag ───────────────────────────────────────────────────
 
 export function setSetupPending() {
-  store('gem_setup_pending', '1');
+  try { sessionStorage.setItem('gem_setup_pending', '1'); } catch { /* storage blocked */ }
   unstore('gem_setup_confirmed');
 }
 export function clearSetupPending() {
-  unstore('gem_setup_pending');
+  try { sessionStorage.removeItem('gem_setup_pending'); } catch { /* storage blocked */ }
 }
 export function isSetupPending() {
-  return readStored('gem_setup_pending') === '1';
+  try { return sessionStorage.getItem('gem_setup_pending') === '1'; } catch { return false; }
 }
 
 // ── Inactivity helpers ────────────────────────────────────────────────────────
 
 export function touchActivity() {
-  store(ACTIVITY_KEY, String(Date.now()));
+  try { sessionStorage.setItem(ACTIVITY_KEY, String(Date.now())); } catch { /* storage blocked */ }
 }
 
 // Returns true when the last recorded activity exceeds INACTIVITY_MS.
 // Returns false when no activity timestamp exists yet (fresh login).
 export function isInactive() {
-  const last = parseInt(readStored(ACTIVITY_KEY, '0'), 10);
+  let last;
+  try { last = Number(sessionStorage.getItem(ACTIVITY_KEY)); } catch { return false; }
   if (!last) return false;
   return Date.now() - last > INACTIVITY_MS;
 }
 
 export function isDemoMode() {
-  return readStored('gem_demo_mode') === '1';
+  try { return sessionStorage.getItem('gem_demo_mode') === '1'; } catch { return false; }
 }
 
 export function setDemoMode(val) {
-  if (val) store('gem_demo_mode', '1');
-  else unstore('gem_demo_mode');
+  try {
+    if (val) sessionStorage.setItem('gem_demo_mode', '1');
+    else sessionStorage.removeItem('gem_demo_mode');
+  } catch { /* storage blocked */ }
 }
 
 // A token is only good for 8 hours. Sign in at nine in the morning, come back
@@ -208,7 +218,7 @@ export function getGymCurrency() {
 export function updateSessionUser(patch) {
   const auth = getAuth();
   if (!auth?.user || !patch) return;
-  storeJson(KEY, { ...auth, user: { ...auth.user, ...patch } });
+  saveSession({ ...auth, user: { ...auth.user, ...patch } });
 }
 
 export function updateSessionGym(gym) {
@@ -219,7 +229,7 @@ export function updateSessionGym(gym) {
   if (gym.city !== undefined) next.user.gymCity = gym.city || null;
   if (gym.currency !== undefined) next.user.gymCurrency = gym.currency || null;
   if (gym.name !== undefined) next.user.gymName = gym.name || null;
-  storeJson(KEY, next);
+  saveSession(next);
   if (gym.country) store(COUNTRY_KEY, gym.country);
 }
 

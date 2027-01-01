@@ -11,6 +11,8 @@ import translations from "./i18n/translations";
 import SupportLinks from "./components/SupportLinks";
 import { readStored } from "./utils/storage";
 
+import { prepareStaffTab } from './utils/staffTab';
+
 installNumberGuard();
 installLabelLinker();
 installAutofillGuard();
@@ -46,7 +48,7 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
+prepareStaffTab().then(() => ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
@@ -56,4 +58,4 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       </BrowserRouter>
     </ErrorBoundary>
   </React.StrictMode>
-);
+));

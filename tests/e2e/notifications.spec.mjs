@@ -88,3 +88,12 @@ test('on the desk bell, notices the server did not mark read stay unread', async
   await page.mouse.click(5, 5);
   await expect(bell.locator('span')).toHaveCount(1);
 });
+
+test('French accounts see localized notification titles and bodies', async ({ page }) => {
+  const owner = await registerGym({ language: 'fr' });
+  await signIn(page, owner);
+  await page.addInitScript(() => localStorage.setItem('gem-lang', 'fr'));
+  await page.goto('/notifications');
+  await expect(page.getByText('Terminez la configuration de la salle')).toBeVisible();
+  await expect(page.getByText(/Configurez vos forfaits/)).toBeVisible();
+});

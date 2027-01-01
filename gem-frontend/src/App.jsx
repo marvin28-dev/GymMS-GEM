@@ -5,40 +5,10 @@ import { Clock } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { useDialogFocus } from './hooks/useDialogFocus';
 import AppRoutes from './routes/AppRoutes';
-import { isAuthed, isDemoMode, clearAuth, touchActivity, isInactive, getHomeRoute, getAuth, updateSessionUser, updateSessionGym, signInPath } from './utils/auth';
+import { isAuthed, isDemoMode, clearAuth, touchActivity, isInactive, getAuth, updateSessionUser, updateSessionGym, signInPath } from './utils/auth';
 import { setSessionPhoto } from './utils/sessionPhoto';
-import { readStored } from './utils/storage';
 import api from './services/api';
-
-/* Sign-in is kept per browser, not per tab. Signing in as someone else in one
-   tab used to leave the other tabs showing the old person while acting as the
-   new one, so a screen showing a manager could approve things with the owner's
-   code. When the stored account changes, every other tab follows at once. */
-const accountOf = (raw) => {
-  try {
-    const a = JSON.parse(raw || 'null');
-    return a?.user ? { key: `${a.user.gymId}:${a.user.id}`, gymCode: a.user.gymCode } : null;
-  } catch { return null; }
-};
-function useOneAccountPerBrowser() {
-  useEffect(() => {
-    let shown = accountOf(readStored('gem_auth'));
-    const onStorage = (e) => {
-      if (e.key !== 'gem_auth' && e.key !== null) return;
-      const now = accountOf(readStored('gem_auth'));
-      if ((now?.key || null) === (shown?.key || null)) return;
-      const signedOutOf = shown;
-      shown = now;
-      // GEM's admin dashboard is not a gym's screen: a gym signing in or out in
-      // another tab leaves it where it is
-      if (window.location.pathname.startsWith('/admin')) return;
-      if (now) window.location.replace(getHomeRoute());
-      else window.location.replace(signedOutOf?.gymCode ? `/${signedOutOf.gymCode}/login` : '/login');
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-}
+import { isWaiting } from './services/requestProgress';
 
 // How often an open screen confirms the account is still active
 const SESSION_CHECK_MS = 15_000;
@@ -303,14 +273,31 @@ function InactivityWarning({ countdown, onStay, onLogout }) {
 // The app restores its own scroll position on navigation; set once, at load
 if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
 
+function RequestProgress() {
+  const { t } = useLanguage();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let timer;
+    const sync = () => {
+      clearTimeout(timer);
+      if (isWaiting()) timer = setTimeout(() => setVisible(true), 350);
+      else setVisible(false);
+    };
+    window.addEventListener('gem:waiting', sync);
+    sync();
+    return () => { clearTimeout(timer); window.removeEventListener('gem:waiting', sync); };
+  }, []);
+  return visible && <div className="gem-wait" role="status">{t('common.loading')}</div>;
+}
+
 export default function App() {
   const { showWarning, countdown, stayLoggedIn, logoutNow } = useInactivityLogout();
   useSessionCheck();
-  useOneAccountPerBrowser();
   useEffect(() => startLive(), []);
   return (
     <>
       <AppRoutes />
+      <RequestProgress />
       {showWarning && (
         <InactivityWarning
           countdown={countdown}

@@ -5,7 +5,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { checkIn } from '../services/attendance.service';
 import { checkInErrorText } from '../utils/checkin';
 
-export default function CardScanner({ onChecked }) {
+export default function CardScanner({ onChecked, right = 34 }) {
   const { t } = useLanguage();
   const video = useRef(null);
   const [pending, setPending] = useState(null);
@@ -74,7 +74,7 @@ export default function CardScanner({ onChecked }) {
 
   return <>
     <button type="button" title={t('card.scan')} aria-label={t('card.scan')} disabled={busy} onClick={() => setOpen(true)}
-      style={{ position: 'absolute', right: 34, top: '50%', transform: 'translateY(-50%)', display: 'flex', borderRadius: 8, background: 'var(--accent-gold-dim)', border: 0, color: 'var(--accent-gold)', padding: 8, cursor: 'pointer', zIndex: 1 }}>
+      style={{ position: 'absolute', right, top: '50%', transform: 'translateY(-50%)', display: 'flex', borderRadius: 8, background: 'var(--accent-gold-dim)', border: 0, color: 'var(--accent-gold)', padding: 8, cursor: 'pointer', zIndex: 1 }}>
       <ScanLine size={18} />
     </button>
     {(open || result || pending || busy) && createPortal(

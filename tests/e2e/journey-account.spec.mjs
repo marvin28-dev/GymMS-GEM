@@ -49,7 +49,12 @@ test('J-02: a new gym signs up, sees its gym code and 4-digit code, and opens it
   await page.getByRole('button', { name: 'Start free trial' }).click();
   await fillGymStep(page, { name });
   // The gym code is made from the name and checked as it is typed
-  await expect(page.getByPlaceholder('your-gym-code')).toHaveValue(`j-${code}`);
+  const codeBox = page.getByPlaceholder('your-gym-code');
+  await expect(codeBox).toHaveValue(/^j-.*-\d{4}$/);
+  const generated = await codeBox.inputValue();
+  await codeBox.fill(name.toLowerCase().replace(' ', '-'));
+  await expect(page.getByText('Choose a code different from the gym name.')).toBeVisible();
+  await codeBox.fill(generated);
   await expect(page.getByText('✓ Available')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -65,7 +70,7 @@ test('J-02: a new gym signs up, sees its gym code and 4-digit code, and opens it
   await page.getByRole('button', { name: 'Launch GEM' }).click();
 
   await expect(page.getByRole('heading', { name: 'Welcome to GEM, Ada!' })).toBeVisible();
-  await expect(page.getByText(`j-${code}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(generated, { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d{4}$/)).toBeVisible();
   // The owner is emailed the gym code
   await expect.poll(async () => (await mailTo(email)).length).toBeGreaterThan(0);
@@ -138,7 +143,7 @@ test('J-03: the demo page signs in as the role picked', async ({ page }) => {
   await expect(page.getByText('sandrine@elite.cm')).toBeVisible();
   await page.getByRole('button', { name: 'Enter Demo' }).click();
   await expect(page).toHaveURL(/\/front-desk$/);
-  expect(await page.evaluate(() => localStorage.getItem('gem_demo_mode'))).toBe('1');
+  expect(await page.evaluate(() => sessionStorage.getItem('gem_demo_mode'))).toBe('1');
 });
 
 async function startSignIn(page, gymCode, email) {
@@ -272,7 +277,7 @@ test('J-08: with no answer the countdown signs you out', async ({ page }) => {
   // The gym's own sign-in page, as when the server signs someone out, so the
   // next person at a shared desk does not type the gym code again (F-173 a)
   await expect(page).toHaveURL(new RegExp(`/${owner.gymCode}/login$`));
-  expect(await page.evaluate(() => localStorage.getItem('gem_auth'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('gem_auth'))).toBeNull();
 });
 
 test('J-08: a session whose token has run out opens the sign-in page, not the dashboard', async ({ page }) => {
@@ -298,7 +303,7 @@ test('J-28: an account deactivated while signed in is signed out on its next req
     await page.evaluate(() => window.dispatchEvent(new Event('focus'))).catch(() => null);
     await expect(page).toHaveURL(new RegExp(`/${owner.gymCode}/login$`), { timeout: 2000 });
   }).toPass({ timeout: 30_000 });
-  expect(await page.evaluate(() => localStorage.getItem('gem_auth'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('gem_auth'))).toBeNull();
 });
 
 test('J-28: after signing out, going back does not reopen the app', async ({ page }) => {
@@ -311,4 +316,26 @@ test('J-28: after signing out, going back does not reopen the app', async ({ pag
   await expect(page.getByPlaceholder('e.g. elite-fitness')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('staff sign-in stays in one tab through reload and duplication', async ({ page, context }) => {
+  const owner = await registerGym();
+  const login = '/' + owner.gymCode + '/login';
+  const other = await context.newPage();
+  await other.goto(login);
+  await expect(other.getByPlaceholder('Enter your email')).toBeVisible();
+  await startSignIn(page, owner.gymCode, owner.email);
+  await page.getByPlaceholder('Enter your password').fill(owner.password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true }).first()).toBeVisible();
+  await expect(other.getByPlaceholder('Enter your email')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('gem_auth'))).toBeNull();
+  const popup = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open(location.href, '_blank'); });
+  const copy = await popup;
+  await expect(copy).toHaveURL(/\/login$/);
+  expect(await copy.evaluate(() => sessionStorage.getItem('gem_auth'))).toBeNull();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });

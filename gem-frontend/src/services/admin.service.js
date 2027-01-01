@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { watchRequests } from './requestProgress';
 import { getAdminAuth, forgetAdminAuth } from '../utils/adminAuth';
 
 // GEM's admin dashboard talks to /api/admin with the admin's own token. Its
@@ -9,6 +10,7 @@ const admin = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+watchRequests(admin);
 admin.interceptors.request.use((config) => {
   const token = getAdminAuth()?.token;
   if (token) config.headers.Authorization = `Bearer ${token}`;

@@ -910,7 +910,7 @@ export default function FrontDeskPage() {
     try {
       const start = new Date(); start.setHours(0, 0, 0, 0);
       const open = ((await getTimecards({ staffId, openOnly: 'true' })).data || [])
-        .find(c => !c.punchOut && new Date(c.date) >= start);
+        .find(c => !c.punchOut && new Date(c.punchIn) >= start);
       setStaffOpenCard(open || null);
     } catch { /* the button still works, it just cannot say which way */ }
   };
@@ -939,25 +939,27 @@ export default function FrontDeskPage() {
       const staffId = String(foundMember.id).replace(/^STAFF-/, '');
       const name = `${foundMember.firstName || ''} ${foundMember.lastName || ''}`.trim();
       // A corrected time is a claim, so the card goes to a manager to accept
-      const at = staffTime || clockNow();
+      const currentTime = clockNow();
+      const at = staffTime && staffTime !== currentTime ? staffTime : undefined;
+      const correction = at ? { at, tzOffset: new Date().getTimezoneOffset() } : {};
       const note = staffNote.trim();
       setStaffClockError('');
       // A time entered by hand is a claim about when it happened, so it is only
       // recorded with a reason attached.
-      if (staffTime && staffTime !== clockNow() && !note) {
+      if (at && !note) {
         setStaffClockError(t('frontDesk.clockNoteRequired'));
         return;
       }
       try {
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const open = staffOpenCard || ((await getTimecards({ staffId, openOnly: 'true' })).data || [])
-          .find(c => !c.punchOut && new Date(c.date) >= start);
+          .find(c => !c.punchOut && new Date(c.punchIn) >= start);
         if (open) {
-          await punchOutApi(open.id, { at, note: note || undefined });
-          setStaffClockMsg(t('frontDesk.staffClockedOut', { name, time: at }));
+          const out = await punchOutApi(open.id, { ...correction, note: note || undefined });
+          setStaffClockMsg(t('frontDesk.staffClockedOut', { name, time: shiftTime(out.data.punchOut) }));
         } else {
-          await punchInApi({ staffId, at, note: note || undefined });
-          setStaffClockMsg(t('frontDesk.staffClockedIn', { name, time: at }));
+          const entered = await punchInApi({ staffId, ...correction, note: note || undefined });
+          setStaffClockMsg(t('frontDesk.staffClockedIn', { name, time: shiftTime(entered.data.punchIn) }));
           addCheckinToList(foundMember, 'staff');
         }
         setStaffOpenCard(null);
@@ -1460,14 +1462,14 @@ export default function FrontDeskPage() {
               <div style={{ fontSize:10, fontWeight:700, letterSpacing:'1.5px', color:'var(--text-muted)', marginBottom:16, fontFamily:'DM Sans', textAlign:'center' }}>{t('frontDesk.checkInMemberOrStaff')}</div>
               {/* Search */}
               <div style={{ position:'relative', marginBottom:20 }}>
-              <CardScanner onChecked={data => {
+              <CardScanner right={7} onChecked={data => {
                 resetCheckin();
                 const member = membersList.find(m => m.id === data.member.id) || data.member;
                 addCheckinToList(applyCheckInResult(member, { data }), 'member', data.kind || null, data);
               }} />
                 <Search size={16} style={{ position:'absolute', left:14, top:'50%', transform:'translateY(-50%)', color:'var(--text-muted)', pointerEvents:'none' }}/>
                 <input value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setPinInput(''); runSearch(e.target.value); }} onKeyDown={e => e.key==='Enter'&&handleCheckIn()} placeholder={t('frontDesk.searchPlaceholderCheckin')} style={{ width:'100%', height:48, background:'var(--bg-elevated)', border:'1px solid var(--border-subtle)', borderRadius:10, paddingLeft:42, paddingRight:80, fontSize:14, color:'var(--text-primary)', fontFamily:'DM Sans', outline:'none', boxSizing:'border-box', transition:'border-color 0.15s' }} onFocus={e=>e.target.style.borderColor='var(--accent-gold)'} onBlur={e=>e.target.style.borderColor='var(--border-subtle)'}/>
-                <div style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', display:'flex', alignItems:'center', gap:4 }}>
+                <div style={{ position:'absolute', right:45, top:'50%', transform:'translateY(-50%)', display:'flex', alignItems:'center', gap:4 }}>
                   {searchTerm && <button aria-label={t('common.clearSearch')} onClick={resetCheckin} style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', display:'flex', padding:2 }}><X size={14}/></button>}
                 </div>
               </div>
